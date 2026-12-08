@@ -635,7 +635,7 @@ const psyqTemplate = combine(baseNuggetTemplate, {
   modules: [
     {
       name: 'third_party/psyq-iwyu',
-      url: 'https://github.com/johnbaumann/psyq_include_what_you_use.git'
+      url: 'https://github.com/eliasdaler/psyq_include_what_you_use.git'
     }
   ]
 })

@@ -6,6 +6,7 @@ third_party/nugget/common/crt0/crt0.s \
 main.c
 
 CPPFLAGS += -Ithird_party/psyq-iwyu/include
+CFLAGS += -std=gnu17
 LDFLAGS += -Lthird_party/psyq/lib
 LDFLAGS += -Wl,--start-group
 LDFLAGS += -lapi
