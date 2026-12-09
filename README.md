@@ -18,6 +18,8 @@ The panel will have the ability to install the tools on the most popular platfor
 
 ### Changelog
 
+- 0.6.7
+  - Psy-Q templates: the include-what-you-use headers come from pcsx-redux/psyq_include_what_you_use, whose prototypes for FntPrint and the few other functions that broke now work under C23, so the cube builds with the compiler's default standard again.
 - 0.6.6
   - Psy-Q Cube template: the include-what-you-use headers are cloned from eliasdaler/psyq_include_what_you_use, as the repository it used is no longer public, and the cube builds as gnu17 so that C23 compilers accept the headers.
 - 0.6.5
