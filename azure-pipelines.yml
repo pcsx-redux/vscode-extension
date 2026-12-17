@@ -31,9 +31,9 @@ steps:
     scriptType: 'bash'
     scriptLocation: 'inlineScript'
     inlineScript: |
-      vsce publish --azure-credential --packagePath "psx-dev-$(extVersion).vsix"
+      vsce publish --azure-credential --skip-duplicate --packagePath "psx-dev-$(extVersion).vsix"
 
-- script: ovsx publish "psx-dev-$(extVersion).vsix"
+- script: ovsx publish --skip-duplicate "psx-dev-$(extVersion).vsix"
   displayName: 'Publish to Open VSX'
   env:
     OVSX_PAT: $(OVSX_PAT)
