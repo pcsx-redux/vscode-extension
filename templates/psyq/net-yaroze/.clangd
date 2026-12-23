@@ -1,0 +1,22 @@
+# compile_flags.txt carries the target and include paths. This picks the language
+# standard and the cross compiler whose system headers clangd should read; clangd
+# only asks that compiler for them when started with --query-driver (see
+# .vscode/settings.json).
+If:
+  PathMatch: .*\.(cc|cpp|hh|hpp)
+CompileFlags:
+  Add: [-std=c++20]
+  Compiler: mipsel-none-elf-g++
+---
+If:
+  PathMatch: .*\.[ch]
+CompileFlags:
+  Add: [-std=gnu17]
+  Compiler: mipsel-none-elf-gcc
+---
+# main.h relies on main.c including libps.h first. It cannot include it itself,
+# as libps.h undefines its own include guard.
+If:
+  PathMatch: main\.h
+CompileFlags:
+  Add: [-include, libps.h]

@@ -157,10 +157,27 @@ const baseTemplate = {
         ]
       }
     },
+    // clangd is the IntelliSense engine; cpptools stays for debugging. clangd
+    // only asks the cross compiler for its system headers with --query-driver.
+    {
+      name: '.vscode/settings.json',
+      type: 'json',
+      content: {
+        'clangd.arguments': ['--query-driver=**/mipsel-*-g*'],
+        'C_Cpp.intelliSenseEngine': 'disabled'
+      }
+    },
+    {
+      name: '.vscode/extensions.json',
+      type: 'json',
+      content: {
+        recommendations: ['llvm-vs-code-extensions.vscode-clangd']
+      }
+    },
     {
       name: '.gitignore',
       type: 'textarray',
-      content: ['PSX.Dev-README.md']
+      content: ['PSX.Dev-README.md', '.cache/']
     }
   ]
 }
@@ -297,7 +314,6 @@ const baseCMakeTemplate = combine(baseTemplate, {
     },
     {
       name: '.vscode/settings.json',
-      type: 'json',
       content: {
         'C_Cpp.default.configurationProvider': 'ms-vscode.cmake-tools',
         'cmake.buildDirectory': '${workspaceFolder}/build'
@@ -385,7 +401,6 @@ const baseCMakeTemplate = combine(baseTemplate, {
       content: [
         'build/',
         'env/',
-        '.cache/',
         '__pycache__/',
         '*.pyc',
         '*.pyo',
@@ -422,7 +437,10 @@ const bareMetalCMakeTemplate = combine(baseCMakeTemplate, {
   modules: [
     {
       name: 'ps1-bare-metal',
-      url: 'https://github.com/spicyjpeg/ps1-bare-metal.git'
+      url: 'https://github.com/spicyjpeg/ps1-bare-metal.git',
+      // Upstream renamed registers and removed source files after this commit,
+      // which the CMake templates' sources and CMakeLists.txt still use.
+      commit: '33df9422bd5191def47f631b6fe2ffa647822502'
     }
   ]
 })
@@ -691,6 +709,10 @@ async function createGitRepository(fullPath, template, progressReporter) {
     for (const module of template.modules) {
       await fs.mkdirp(path.join(fullPath, path.dirname(module.name)))
       await git.submoduleAdd(module.url, module.name)
+      if (module.commit) {
+        await simpleGit(path.join(fullPath, module.name)).checkout(module.commit)
+        await git.add(module.name)
+      }
     }
     git.submoduleUpdate({ '--init': null, '--recursive': null })
   }
