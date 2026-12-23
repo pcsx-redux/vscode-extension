@@ -13,7 +13,7 @@ project(
     LANGUAGES    C CXX ASM
     VERSION      1.0.0
     DESCRIPTION  "PSX.Dev project template"
-    HOMEPAGE_URL "https://github.com/grumpycoders/pcsx-redux"
+    HOMEPAGE_URL "https://github.com/pcsx-redux/pcsx-redux"
 )
 
 # Set up compiler flags, initialize the Python environment used to run the

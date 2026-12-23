@@ -151,10 +151,10 @@ async function installWin32Toolchain() {
 
 // Without brew there is no packaged mipsel-none-elf toolchain for most Linux
 // distributions (Arch's AUR packages are gone), so build it from source with
-// pcsx-redux's spawn-compiler.sh, installed under the extension's storage the
+// nugget's spawn-compiler.sh, installed under the extension's storage the
 // same way the Windows archives are.
 const spawnCompilerURL =
-  'https://raw.githubusercontent.com/pcsx-redux/pcsx-redux/main/tools/linux-mips/spawn-compiler.sh'
+  'https://raw.githubusercontent.com/pcsx-redux/nugget/main/tools/linux-mips/spawn-compiler.sh'
 
 // gcc's build and spawn-compiler.sh's unquoted PREFIX both break on a path with
 // spaces, which the storage path has under "Code - OSS".
