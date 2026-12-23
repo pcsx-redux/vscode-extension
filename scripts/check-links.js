@@ -5,12 +5,14 @@ const path = require('node:path')
 const links = new Set()
 for (const file of ['templates.js', 'tools.js']) {
   const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
-  for (const match of source.matchAll(/(['"`])(https?:\/\/[^'"`\s]+)\1/g)) {
-    const url = match[2]
+  for (const match of source.matchAll(/https?:\/\/[^'"`\s)<>\\]+/g)) {
+    const url = match[0]
+    const before = source.slice(0, match.index)
+    const after = source.slice(match.index + url.length)
     // Skip the prefixes and templates that a full address is built from.
     if (url.includes('${')) continue
-    if (/^\s*\+/.test(source.slice(match.index + match[0].length))) continue
-    if (/BaseURL\s*=\s*$/.test(source.slice(0, match.index))) continue
+    if (/^['"`]\s*\+/.test(after)) continue
+    if (/BaseURL\s*=\s*['"`]$/.test(before)) continue
     links.add(url)
   }
 }
