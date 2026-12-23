@@ -4,7 +4,8 @@
   - A "New here?" list at the top of the panel: the book, the hardware reference, the PSYQo guide, tools.psx.dev, SplashEdit NG and Discord.
   - The walkthrough goes from nothing to a cube that you changed yourself.
   - SplashEdit NG, the scene editor, can be downloaded and started from the TOOLS tab (nightly builds).
-  - clangd works in every new project.
+  - clangd works in every new project, and is now the IntelliSense engine there; cpptools still runs the debugger.
+  - Fixed: the Empty (Nugget) and the three xmake templates build again, and the CMake templates configure again.
   - New readme; this changelog moved to CHANGELOG.md.
 - 0.6.8
   - Fixed dead links: the "Examples" button of the Nugget and PSYQo templates, and the panel's installation instructions.

@@ -1,119 +1,41 @@
 # PSX.Dev VSCode extension
 
-This extension provides support for development of PlayStation 1 software. It lets you easily install various tools and libraries, as well as some templates for new projects.
+Write programs for the PlayStation 1. The extension installs the compiler and the emulator, creates a project that builds, and runs it under the debugger.
 
-Besides the Visual Studio Marketplace, it is published on [Open VSX](https://open-vsx.org/extension/grumpycoders/psx-dev) for VSCodium, Cursor and other editors based on VS Code, and each release's `.vsix` is attached to the [GitHub releases](https://github.com/pcsx-redux/vscode-extension/releases), to install with **Extensions: Install from VSIX...**.
+![A turning cube in PCSX-Redux beside the code that draws it](images/cube.png)
 
-In order to show the tools and templates panels, type the following in the **Ctrl-Shift-P** command palette: `PSX.Dev: Show panel`.
+## Your first cube
 
-For more information on the tools and libraries, please refer to the [PSX.Dev website](https://psx.dev/). Also feel free to join the [Discord server](https://discord.gg/QByKPpH) for support.
+1. Press **Ctrl+Shift+P** and run `PSX.Dev: Show panel`.
+2. In the panel, open **TEMPLATES**, then **PSYQo SDK**. Under **PSYQo Cube**, press **Install recommended tools**.
+3. Type a name at the top of the page and press **Create** under **PSYQo Cube**. VS Code reopens on the new project.
+4. Run `PSX.Dev: Build Debug`, then `PSX.Dev: Launch PCSX-Redux`, then press **F5**. The debugger stops before your program starts: press **F5** again. A cube turns on a grey screen.
+5. In `main.cpp`, find `c_bg`, change its numbers and save. Stop the debugger, build, and press **F5** twice again. The background has your colour.
 
-The panel will have the ability to install the tools on the most popular platforms, but there's definitely corner cases when it won't work. When manual installation is required, either look at the homepage provided for each tool, or check the [installation instructions](https://github.com/pcsx-redux/nugget/blob/main/psyqo/GETTING_STARTED.md) provided in the documentation. Additionally, the TOOLS panel can leverage [Linuxbrew](https://docs.brew.sh/Homebrew-on-Linux) to install dependencies on an unsupported Linux platform.
+The same steps are in VS Code's walkthrough: run `Welcome: Open Walkthrough` and pick **Your first PlayStation program**.
 
-### Known issues / limitations
+## Where to go next
 
-- The extension is currently only targeting Windows, Linux Ubuntu, Arch Linux, and MacOS. It may work on more platforms, but it's not guaranteed, and won't be as automated as it is on the supported platforms.
-- Only Windows and Linux Ubuntu have been thoroughly tested for now.
-- The extension will not work from the browser as it requires running external tools. It may work in a remote SSH session, but it's not been tested.
-- Linux requires libfuse2 to be installed, for AppImages like the PCSX-Redux dependency to work.
-- The PCSX-Redux workflow won't check for system-wide installations, and will always install the dependency locally.
+- [Learning the PlayStation](https://learn.consoledev.net), the book, for anyone new to the console.
+- [Hardware reference](https://psx-spx.consoledev.net/dev/), for what each register does.
+- [PSYQo guide](https://github.com/pcsx-redux/nugget/tree/main/psyqo#how), for the C++ library the PSYQo templates use.
+- [tools.psx.dev](https://tools.psx.dev), tools that run in your browser.
+- [SplashEdit NG](https://github.com/psxsplash/splashedit-ng), a scene editor for making a game without setting up a compiler. The TOOLS tab downloads its nightly build.
+- [PSX.Dev](https://psx.dev/) and the [Discord server](https://discord.gg/QByKPpH).
 
-### Changelog
+## Installing
 
-- 0.6.8
-  - Fixed dead links: the "Examples" button of the Nugget and PSYQo templates, and the panel's installation instructions.
-  - Linux without brew: the toolchain build downloads `spawn-compiler.sh` from its new home in pcsx-redux/nugget, instead of failing with a 404.
-- 0.6.7
-  - Psy-Q templates: the include-what-you-use headers come from pcsx-redux/psyq_include_what_you_use, whose prototypes for FntPrint and the few other functions that broke now work under C23, so the cube builds with the compiler's default standard again.
-- 0.6.6
-  - Psy-Q Cube template: the include-what-you-use headers are cloned from eliasdaler/psyq_include_what_you_use, as the repository it used is no longer public, and the cube builds as gnu17 so that C23 compilers accept the headers.
-- 0.6.5
-  - Linux: GDB is found by asking it to debug MIPS, so Arch's plain `gdb`, which supports every architecture, now counts. Launch configurations calling `gdb-multiarch` use it instead when gdb-multiarch is absent, and the panel installs it with pacman.
-  - Linux without brew: the MIPS toolchain is built from source with pcsx-redux's `spawn-compiler.sh` into the extension's storage and put on PATH through `psxDev.toolchainPath`. The AUR packages it used to install are gone.
-  - The PSYQo cube templates double-buffer their quad fragments.
-- 0.6.4
-  - Changelog entries for 0.6.2 and 0.6.3.
-- 0.6.3
-  - New extension icon.
-- 0.6.2
-  - The extension activates again on VS Code versions whose Node cannot `require()` ES modules (1.82 among them). It failed with `ERR_REQUIRE_ESM`, and every PSX.Dev command reported "not found". The GitHub release lookups now go through axios, and `@octokit/rest` is gone.
-- 0.6.1
-  - Windows: the MIPS toolchain, GDB and make are unpacked into the extension's storage and put on PATH for VS Code's terminals and tasks through the new `psxDev.toolchainPath` setting. No reboot and no `mips.ps1` bootstrap.
-  - The Psy-Q libraries are rebuilt with the current converter and downloaded from pcsx-redux/psyq-converted. This fixes `rcos` and other table lookups, and adds the libgte functions the old archive was missing. Existing projects pick them up with "Restore Psy-Q".
-- 0.6.0
-  - Added xmake-based templates for bare metal and PSYQo.
-  - Settings directory is now passed to the emulator explicitly instead of relying on its working directory.
-  - Added support for linux arm64.
-  - Dropped the mipsel-linux-gnu toolchain.
-  - Bumping gcc to 16.2
-- 0.5.1
-  - Trying a different method to install the mips tool on Powershell.
-- 0.5.0
-  - Switching from the webfreak debugger to the official Microsoft debugger for VSCode.
-  - Added natvis support for psyqo and eastl.
-- 0.4.1
-  - Bumping gcc to 16.1.0
-  - Bumping binutils to 2.46.1
-  - Bumping gdb to 17.2
-- 0.4.0
-  - Fixed installation issues with MacOS Sequoia.
-  - Bumping gcc to 15.2.0
-  - Bumping binutils to 2.45
-  - Fixed installation issues with the Windows MIPS toolchain when PowerShell is the default shell.
-  - Fixed Python detection and virtual environment setup on Windows.
-  - Fixed CMake installation on Windows.
-- 0.3.10
-  - Fixed the empty-cmake and cmake-cube bare-metal templates to build against the latest ps1-bare-metal.
-- 0.3.9
-  - Fixed cube psyqo template's null pointer exception.
-  - Improved MacOS mips toolchain installation process.
-- 0.3.8
-  - Added automatic setup of Python virtual environments in order to reflect the changes in ps1-bare-metal.
-  - Fixed compile_flags.txt in template file.
-  - Added psyqo cube example.
-  - Added download support for Darwin ARM64 (M1/M2/etc) for PCSX-Redux.
-- 0.3.7
-  - Bumping gcc to 14.2.0
-  - Bumping binutils to 2.43
-- 0.3.6
-  - Bumping gcc to 14.1.0.
-- 0.3.5
-  - Bumping binutils to 2.42
-  - Changing the way the PCSX-Redux dependency is installed, from AppCenter to AppDistrib.
-- 0.3.4
-  - Added CMake bare-metal templates.
-  - Added support for detecting and installing CMake and Python.
-  - Added the CMake Tools and MIPS Assembly extensions.
-- 0.3.3
-  - Adding Net Yaroze template.
-  - Refactored the template panel page a bit.
-- 0.3.2
-  - Fixing PSYQo's template.
-- 0.3.1
-  - Fixing EASTL paths in PSYQo template for Unix-like systems.
-- 0.3.0
-  - Overhauled template system.
-- 0.2.8
-  - Adding main page button to update submodules.
-  - Creating categories for templates.
-- 0.2.7
-  - Adding c_cpp_properties.json to the templates.
-  - Bumping Windows mips toolchain to 13.2.0.
-- 0.2.6
-  - Bumping gcc to 13.2.0.
-  - Bumping binutils to 2.41
-  - Bumping gdb to 13.2.0
-  - Preventing creating projects with spaces in the path.
-- 0.2.5
-  - Bumping gcc to 13.1.0.
-- 0.2.4
-  - Fixing MacOS installation of GDB and PCSX-Redux.
-  - Fixing templates, trying to call gdb.exe instead of gdb-multiarch.exe on Windows.
-- 0.2.3
-  - Fixing MacOS installation of GNU Make trying to install gdb-multiarch instead.
-- 0.2.2
-  - Added commands `Restore Psy-Q`, `Show PCSX-Redux Settings`, and `Update Modules`.
-  - Added support for clangd in the templates.
-  - Small fix to PSYQo template.
-- 0.2.1
-  - Initial public release
+Besides the Visual Studio Marketplace, the extension is published on [Open VSX](https://open-vsx.org/extension/grumpycoders/psx-dev) for VSCodium, Cursor and other editors based on VS Code, and each release's `.vsix` is attached to the [GitHub releases](https://github.com/pcsx-redux/vscode-extension/releases), to install with **Extensions: Install from VSIX...**.
+
+The TOOLS tab installs the tools on the most common systems. Where that does not work, use each tool's homepage, or the [installation instructions](https://github.com/pcsx-redux/nugget/blob/main/psyqo/GETTING_STARTED.md). On a Linux distribution the panel does not know, it can use [Linuxbrew](https://docs.brew.sh/Homebrew-on-Linux).
+
+## Known issues and limitations
+
+- Windows, Ubuntu, Arch Linux and macOS are the targets. Other systems may work, with more done by hand.
+- Only Windows and Ubuntu have been used much.
+- The extension does not work in a browser, as it runs external tools. A remote SSH session may work but has not been tested.
+- On Linux, PCSX-Redux is an AppImage and needs FUSE (the `fusermount` program).
+- PCSX-Redux is always downloaded by the extension; a copy already installed on the system does not count as installed.
+- SplashEdit NG has builds for Windows and Linux on x86-64 (glibc 2.38 or newer), and for macOS on Apple silicon.
+
+The [changelog](CHANGELOG.md) lists what each version changed.

@@ -10,3 +10,4 @@ vsc-extension-quickstart.md
 azure-pipelines.yml
 .github/**
 scripts/**
+images/cube.png

@@ -864,7 +864,7 @@ exports.refreshAll = async () => {
   }
   // Completes the walkthrough's "install the tools" step: what the PSYQo cube
   // needs to be created, built and run.
-  const needed = ['git', 'make', 'toolchain', 'gdb', 'debugger', 'redux']
+  const needed = ['git', 'make', 'toolchain', 'gdb', 'debugger', 'redux', 'clangd']
   if (needed.every((name) => tools[name].installed)) {
     vscode.commands.executeCommand('setContext', 'psxDev.toolsReady', true)
   }

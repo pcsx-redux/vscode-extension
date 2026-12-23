@@ -783,7 +783,7 @@ const templates = {
     url: 'https://github.com/pcsx-redux/nugget/blob/main/doc/README.md',
     examples: 'https://github.com/pcsx-redux/nugget/tree/main/examples',
     requiredTools: ['git', 'make', 'toolchain'],
-    recommendedTools: ['gdb', 'debugger', 'redux'],
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
     create: async function (fullPath, name, progressReporter) {
       const git = await createGitRepository(
         fullPath,
@@ -822,7 +822,7 @@ const templates = {
       'python',
       'toolchain'
     ],
-    recommendedTools: ['gdb', 'debugger', 'redux'],
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
     create: async function (fullPath, name, progressReporter) {
       const git = await createGitRepository(
         fullPath,
@@ -875,7 +875,7 @@ const templates = {
       'python',
       'toolchain'
     ],
-    recommendedTools: ['gdb', 'debugger', 'redux'],
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
     create: async function (fullPath, name, progressReporter) {
       const git = await createGitRepository(
         fullPath,
@@ -921,7 +921,7 @@ const templates = {
     url: 'https://github.com/pcsx-redux/nugget/blob/main/doc/README.md',
     examples: 'https://github.com/pcsx-redux/nugget/tree/main/examples',
     requiredTools: ['git', 'xmake', 'toolchain'],
-    recommendedTools: ['gdb', 'debugger', 'redux'],
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
     create: async function (fullPath, name, progressReporter) {
       const git = await createGitRepository(
         fullPath,
@@ -952,7 +952,7 @@ const templates = {
     url: 'https://psx.arthus.net/sdk/Psy-Q/DOCS/',
     examples: 'https://github.com/ABelliqueux/nolibgs_hello_worlds',
     requiredTools: ['git', 'make', 'toolchain', 'psyq'],
-    recommendedTools: ['gdb', 'debugger', 'redux'],
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
     create: async function (fullPath, name, progressReporter, tools) {
       const git = await createGitRepository(
         fullPath,
@@ -981,7 +981,7 @@ const templates = {
     examples:
       'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'make', 'toolchain'],
-    recommendedTools: ['gdb', 'debugger', 'redux'],
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
     create: async function (fullPath, name, progressReporter) {
       const git = await createGitRepository(
         fullPath,
@@ -1008,7 +1008,7 @@ const templates = {
     examples:
       'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'make', 'toolchain'],
-    recommendedTools: ['gdb', 'debugger', 'redux'],
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
     create: async function (fullPath, name, progressReporter) {
       const git = await createGitRepository(
         fullPath,
@@ -1036,7 +1036,7 @@ const templates = {
     examples:
       'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'xmake', 'toolchain'],
-    recommendedTools: ['gdb', 'debugger', 'redux'],
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
     create: async function (fullPath, name, progressReporter) {
       const git = await createGitRepository(
         fullPath,
@@ -1064,7 +1064,7 @@ const templates = {
     examples:
       'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'xmake', 'toolchain'],
-    recommendedTools: ['gdb', 'debugger', 'redux'],
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
     create: async function (fullPath, name, progressReporter) {
       const git = await createGitRepository(
         fullPath,
@@ -1091,7 +1091,7 @@ const templates = {
     url: 'https://github.com/gwald/psyq_to_netyaroze/',
     examples: 'https://github.com/gwald/netyaroze_demo',
     requiredTools: ['git', 'make', 'toolchain', 'psyq'],
-    recommendedTools: ['gdb', 'debugger', 'redux'],
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
     create: async function (fullPath, name, progressReporter, tools) {
       const git = await createGitRepository(
         fullPath,
