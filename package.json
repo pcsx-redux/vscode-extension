@@ -1,8 +1,8 @@
 {
   "name": "psx-dev",
   "displayName": "PSX.Dev",
-  "description": "PlayStation 1 development made easy",
-  "version": "0.6.8",
+  "description": "Write PlayStation 1 programs: installs the compiler and emulator, creates projects, builds and debugs them.",
+  "version": "0.7.0",
   "icon": "images/icon.png",
   "engines": {
     "vscode": "^1.82.0"
@@ -18,7 +18,8 @@
     "url": "https://github.com/pcsx-redux/vscode-extension.git"
   },
   "categories": [
-    "Other"
+    "Debuggers",
+    "Education"
   ],
   "activationEvents": [
     "onStartupFinished",
@@ -44,15 +45,73 @@
     "walkthroughs": [
       {
         "id": "psxDev",
-        "title": "PSX.Dev",
-        "description": "PSX.Dev walkthrough",
+        "title": "Your first PlayStation program",
+        "description": "From nothing to a cube on screen that you changed yourself.",
         "steps": [
           {
             "id": "showpanel",
-            "title": "Show PSX.Dev panel",
-            "description": "Thank you for installing the PSX.Dev VSCode extension. In order to use the extension, please \n[show PSX.Dev panel](command:psxDev.showPanel).",
+            "title": "Open the panel",
+            "description": "Everything starts from the PSX.Dev panel.\n[Show the panel](command:psxDev.showPanel)",
+            "media": {
+              "markdown": "walkthrough/showpanel.md"
+            },
             "completionEvents": [
               "onCommand:psxDev.showPanel"
+            ]
+          },
+          {
+            "id": "tools",
+            "title": "Install the tools",
+            "description": "In the panel, open TEMPLATES, then the PSYQo SDK tab. Under PSYQo Cube, press **Install recommended tools**.\n[Show the panel](command:psxDev.showPanel)",
+            "media": {
+              "markdown": "walkthrough/tools.md"
+            },
+            "completionEvents": [
+              "onContext:psxDev.toolsReady"
+            ]
+          },
+          {
+            "id": "create",
+            "title": "Create a cube",
+            "description": "Type a name at the top of the TEMPLATES tab, then press **Create** under PSYQo Cube. VS Code reopens on your new project.\n[Show the panel](command:psxDev.showPanel)",
+            "media": {
+              "markdown": "walkthrough/create.md"
+            },
+            "completionEvents": [
+              "onContext:psxDev.projectOpened"
+            ]
+          },
+          {
+            "id": "run",
+            "title": "Build and run it",
+            "description": "Build, start the emulator, then press F5. The debugger stops once before your program starts: press F5 again.\n[Build](command:psxDev.buildDebug)\n[Start PCSX-Redux](command:psxDev.launchRedux)",
+            "media": {
+              "markdown": "walkthrough/run.md"
+            },
+            "completionEvents": [
+              "onContext:psxDev.debugStarted"
+            ]
+          },
+          {
+            "id": "change",
+            "title": "Change a colour",
+            "description": "Open main.cpp, find `c_bg`, change the numbers, save. Stop the debugger, then build and press F5 again.",
+            "media": {
+              "markdown": "walkthrough/change.md"
+            },
+            "completionEvents": [
+              "onContext:psxDev.sourceSaved"
+            ]
+          },
+          {
+            "id": "read",
+            "title": "Read on",
+            "description": "The book explains what you just ran, from the start.\n[Open the book](https://learn.consoledev.net)",
+            "media": {
+              "markdown": "walkthrough/read.md"
+            },
+            "completionEvents": [
+              "onLink:https://learn.consoledev.net"
             ]
           }
         ]
@@ -135,5 +194,21 @@
     "simple-git": "^4.3.0",
     "unzipper": "^0.12.3",
     "which": "^7.0.0"
+  },
+  "keywords": [
+    "playstation",
+    "ps1",
+    "psx",
+    "homebrew",
+    "mips",
+    "emulator",
+    "pcsx-redux",
+    "psyqo",
+    "retro",
+    "gamedev"
+  ],
+  "homepage": "https://github.com/pcsx-redux/vscode-extension#readme",
+  "bugs": {
+    "url": "https://github.com/pcsx-redux/vscode-extension/issues"
   }
 }

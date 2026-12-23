@@ -1,0 +1,79 @@
+'use strict'
+
+const vscode = require('vscode')
+const fs = require('fs-extra')
+const path = require('node:path')
+const util = require('node:util')
+const execFile = util.promisify(require('node:child_process').execFile)
+const downloader = require('./downloader.js')
+const terminal = require('./terminal.js')
+
+// SplashEdit NG only has a nightly release, one archive per system, with the
+// editor, the psxsplash engine and PCSX-Redux inside.
+const archives = {
+  win32_x64: {
+    url: 'https://github.com/psxsplash/splashedit-ng/releases/download/nightly/splashedit-windows.zip',
+    binary: ['splashedit.exe']
+  },
+  linux_x64: {
+    url: 'https://github.com/psxsplash/splashedit-ng/releases/download/nightly/splashedit-linux.tar.gz',
+    binary: ['splashedit']
+  },
+  darwin_arm64: {
+    url: 'https://github.com/psxsplash/splashedit-ng/releases/download/nightly/splashedit-macos.tar.gz',
+    binary: ['SplashEdit.app', 'Contents', 'MacOS', 'splashedit']
+  }
+}
+
+const archive = archives[process.platform + '_' + process.arch]
+
+let globalStorageUri
+
+function installDir() {
+  return vscode.Uri.joinPath(globalStorageUri, 'splashedit-ng').fsPath
+}
+
+function binaryPath() {
+  if (!archive) return undefined
+  // Every archive holds a single "splashedit" directory.
+  return path.join(installDir(), 'splashedit', ...archive.binary)
+}
+
+exports.setGlobalStorageUri = (uri) => {
+  globalStorageUri = uri
+}
+
+exports.check = async () => {
+  const binary = binaryPath()
+  return binary !== undefined && fs.pathExists(binary)
+}
+
+exports.install = async () => {
+  if (!archive) {
+    throw new Error(
+      'SplashEdit NG has builds for Windows and Linux on x86-64, and for macOS on Apple silicon.'
+    )
+  }
+  const staging = installDir() + '.download'
+  await fs.remove(staging)
+  await fs.mkdirp(staging)
+  if (archive.url.endsWith('.zip')) {
+    await downloader.downloadFile(archive.url, staging, true)
+  } else {
+    const tarball = path.join(staging, 'splashedit.tar.gz')
+    await downloader.downloadFile(archive.url, tarball)
+    await execFile('tar', ['-xzf', tarball, '-C', staging])
+    await fs.remove(tarball)
+  }
+  // The previous install is only replaced once the new one has unpacked.
+  await fs.remove(installDir())
+  await fs.rename(staging, installDir())
+}
+
+exports.launch = async () => {
+  const binary = binaryPath()
+  return terminal.run(binary, [], {
+    name: 'SplashEdit NG',
+    cwd: path.dirname(binary)
+  })
+}

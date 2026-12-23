@@ -243,7 +243,11 @@ import {
             const spaceTextNode = document.createTextNode('  ')
             toolDiv.appendChild(spaceTextNode)
             const toolButton = document.createElement('vscode-button')
-            if (tool.installed) {
+            if (tool.nightly) {
+              toolButton.textContent = tool.installed
+                ? 'Download the newest nightly'
+                : 'Download nightly'
+            } else if (tool.installed) {
               if (tool.type === 'archive') {
                 toolButton.textContent = 'Download again'
               } else {
@@ -267,6 +271,15 @@ import {
               })
             })
             toolDiv.appendChild(toolButton)
+            if (tool.launchable && tool.installed) {
+              toolDiv.appendChild(document.createTextNode('  '))
+              const launchButton = document.createElement('vscode-button')
+              launchButton.textContent = 'Launch'
+              launchButton.addEventListener('click', () => {
+                vscode.postMessage({ command: 'launchTool', tool: key })
+              })
+              toolDiv.appendChild(launchButton)
+            }
             const hr = document.createElement('hr')
             toolDiv.appendChild(hr)
             toolsDiv.appendChild(toolDiv)

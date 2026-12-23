@@ -1,9 +1,9 @@
-// Fails when a link in templates.js or tools.js answers 404.
+// Fails when a link in templates.js, tools.js or splashedit.js answers 404.
 const fs = require('node:fs')
 const path = require('node:path')
 
 const links = new Set()
-for (const file of ['templates.js', 'tools.js']) {
+for (const file of ['templates.js', 'tools.js', 'splashedit.js']) {
   const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
   for (const match of source.matchAll(/https?:\/\/[^'"`\s)<>\\]+/g)) {
     const url = match[0]

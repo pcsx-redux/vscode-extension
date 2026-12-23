@@ -6,6 +6,7 @@ const execFileAsync = require('node:child_process').execFile
 const execFile = util.promisify(execFileAsync)
 const terminal = require('./terminal.js')
 const pcsxRedux = require('./pcsx-redux.js')
+const splashEdit = require('./splashedit.js')
 const fs = require('fs-extra')
 const which = require('which')
 const downloader = require('./downloader.js')
@@ -823,6 +824,18 @@ const tools = {
     launch: pcsxRedux.launch,
     install: pcsxRedux.install,
     check: pcsxRedux.check
+  },
+  splashedit: {
+    type: 'archive',
+    name: 'SplashEdit NG',
+    description:
+      'A scene editor for making PlayStation 1 games without setting up a compiler: build a scene, script it in Lua, press Play. There is only a nightly build so far.',
+    homepage: 'https://github.com/psxsplash/splashedit-ng',
+    nightly: true,
+    launchable: true,
+    launch: splashEdit.launch,
+    install: splashEdit.install,
+    check: splashEdit.check
   }
 }
 
@@ -849,6 +862,12 @@ exports.refreshAll = async () => {
       tool.installed = await checkLocalFile(tool.filename)
     }
   }
+  // Completes the walkthrough's "install the tools" step: what the PSYQo cube
+  // needs to be created, built and run.
+  const needed = ['git', 'make', 'toolchain', 'gdb', 'debugger', 'redux']
+  if (needed.every((name) => tools[name].installed)) {
+    vscode.commands.executeCommand('setContext', 'psxDev.toolsReady', true)
+  }
   return tools
 }
 
@@ -856,6 +875,7 @@ exports.list = tools
 
 exports.setGlobalStorageUri = (uri) => {
   globalStorageUri = uri
+  splashEdit.setGlobalStorageUri(uri)
 }
 
 // Called once at activation with the extension's environment variable collection,

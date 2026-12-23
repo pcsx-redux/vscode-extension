@@ -1,6 +1,8 @@
 'use strict'
 
 const vscode = require('vscode')
+const path = require('node:path')
+const fs = require('fs-extra')
 const tools = require('./tools.js')
 const pcsxRedux = require('./pcsx-redux.js')
 const templates = require('./templates.js')
@@ -11,6 +13,8 @@ const openExplorer = util.promisify(require('open-file-explorer'))
 const terminal = require('./terminal.js')
 
 let globalStorageUri
+
+let globalState
 
 class PSXDevPanel {
   static currentPanel = undefined
@@ -107,6 +111,13 @@ class PSXDevPanel {
           case 'launchRedux':
             launchRedux()
             break
+          case 'launchTool':
+            tools.list[message.tool].launch().catch(() => {
+              vscode.window.showErrorMessage(
+                tools.list[message.tool].name + ' exited with an error.'
+              )
+            })
+            break
           case 'restorePsyq':
             restorePsyq()
             break
@@ -143,7 +154,11 @@ class PSXDevPanel {
           case 'createProjectFromTemplate':
             templates
               .createProjectFromTemplate(tools.list, message)
-              .then((fullPath) => {
+              .then(async (fullPath) => {
+                // The walkthrough follows its cube into the new window.
+                if (message.template === 'psyqo_cube') {
+                  await globalState.update('walkthroughFolder', fullPath)
+                }
                 vscode.commands.executeCommand(
                   'vscode.openFolder',
                   vscode.Uri.file(fullPath)
@@ -212,6 +227,16 @@ class PSXDevPanel {
           <vscode-panel-view id="welcome-view">
             <div>
               <h1>Welcome to the PSX.Dev VSCode extension</h1>
+              <h2>New here?</h2>
+              <ul>
+                <li><vscode-link href="https://learn.consoledev.net" target="_blank">Learning the PlayStation</vscode-link>, the book: for anyone who has never written a program for this console.</li>
+                <li><vscode-link href="https://psx-spx.consoledev.net/dev/" target="_blank">Hardware reference</vscode-link>: for when you want to know what a register does.</li>
+                <li><vscode-link href="https://github.com/pcsx-redux/nugget/tree/main/psyqo#how" target="_blank">PSYQo guide</vscode-link>: for C++ programmers, the library behind the PSYQo templates.</li>
+                <li><vscode-link href="https://tools.psx.dev" target="_blank">tools.psx.dev</vscode-link>: tools that run in your browser, for preparing and inspecting game data.</li>
+                <li><vscode-link href="https://github.com/psxsplash/splashedit-ng" target="_blank">SplashEdit NG</vscode-link>: for people who want to make a game without setting up a compiler. Download it in the TOOLS tab; there is only a nightly build so far.</li>
+                <li><vscode-link href="https://discord.gg/QByKPpH" target="_blank">Discord</vscode-link>: for anyone with a question.</li>
+              </ul>
+              <hr/>
               <p>Using this extension, you can install and maintain the necessary tools to develop PS1 software, and create projects based on templates. Click on the tabs above to get started. </p>
               <p>You can always use the commands in the Command Palette (Ctrl+Shift+P) to access this panel again. Search for the <b>PSX.Dev: Show Panel</b> command.</p>
               <p>You can access more information about PlayStation 1 development on the <vscode-link href="https://psx.dev/" target="_blank">PSX.Dev website</vscode-link>. Please do not hesitate to join the <vscode-link href="https://discord.gg/QByKPpH" target="_blank">Discord server</vscode-link>!</p>
@@ -262,6 +287,9 @@ exports.activate = (context) => {
       }
     })
   )
+
+  globalState = context.globalState
+  trackWalkthrough(context)
 
   context.subscriptions.push(
     vscode.commands.registerCommand('psxDev.showPanel', () => {
@@ -329,6 +357,34 @@ exports.activate = (context) => {
       PSXDevPanel.revive(webviewPanel, context.extensionUri)
     }
   })
+}
+
+// The walkthrough steps that no command or link completes on their own.
+async function trackWalkthrough (context) {
+  const done = (key) =>
+    vscode.commands.executeCommand('setContext', 'psxDev.' + key, true)
+  const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
+  // Creating a project reopens the window on it, so this is where to notice it.
+  const isProject =
+    folder !== undefined &&
+    fs.existsSync(path.join(folder, 'third_party', 'nugget'))
+  context.subscriptions.push(
+    vscode.debug.onDidStartDebugSession(() => done('debugStarted')),
+    vscode.workspace.onDidSaveTextDocument((document) => {
+      if (isProject && /\.(c|cpp)$/.test(document.fileName)) done('sourceSaved')
+    })
+  )
+  // VS Code only ticks a step for a context set while it knows the walkthrough,
+  // so open that first.
+  const created = context.globalState.get('walkthroughFolder')
+  if (isProject && created && path.relative(created, folder) === '') {
+    await context.globalState.update('walkthroughFolder', undefined)
+    await vscode.commands.executeCommand(
+      'workbench.action.openWalkthrough',
+      context.extension.id + '#psxDev'
+    )
+  }
+  if (isProject) done('projectOpened')
 }
 
 function getWebviewOptions (extensionUri) {
