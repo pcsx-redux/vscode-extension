@@ -759,7 +759,7 @@ const templates = {
     description:
       'An empty project, with just the barebone setup to get started.',
     url: 'https://github.com/pcsx-redux/nugget/blob/main/doc/README.md',
-    examples: 'https://github.com/grumpycoders/pcsx-redux/tree/main/src/mips',
+    examples: 'https://github.com/pcsx-redux/nugget/tree/main/examples',
     requiredTools: ['git', 'make', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux'],
     create: async function (fullPath, name, progressReporter) {
@@ -897,7 +897,7 @@ const templates = {
     description:
       'An empty project, with just the barebone setup to get started using an xmake-based build system.',
     url: 'https://github.com/pcsx-redux/nugget/blob/main/doc/README.md',
-    examples: 'https://github.com/grumpycoders/pcsx-redux/tree/main/src/mips',
+    examples: 'https://github.com/pcsx-redux/nugget/tree/main/examples',
     requiredTools: ['git', 'xmake', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux'],
     create: async function (fullPath, name, progressReporter) {
@@ -957,7 +957,7 @@ const templates = {
     description: 'A project simply displaying Hello World using the PSYQo SDK.',
     url: 'https://github.com/pcsx-redux/nugget/tree/main/psyqo#how',
     examples:
-      'https://github.com/grumpycoders/pcsx-redux/tree/main/src/mips/psyqo/examples',
+      'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'make', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux'],
     create: async function (fullPath, name, progressReporter) {
@@ -984,7 +984,7 @@ const templates = {
     description: 'A project featuring a rotating cube using the PSYQo SDK.',
     url: 'https://github.com/pcsx-redux/nugget/tree/main/psyqo#how',
     examples:
-      'https://github.com/grumpycoders/pcsx-redux/tree/main/src/mips/psyqo/examples',
+      'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'make', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux'],
     create: async function (fullPath, name, progressReporter) {
@@ -1012,7 +1012,7 @@ const templates = {
       'A project simply displaying Hello World using the PSYQo SDK and an xmake-based build system.',
     url: 'https://github.com/pcsx-redux/nugget/tree/main/psyqo#how',
     examples:
-      'https://github.com/grumpycoders/pcsx-redux/tree/main/src/mips/psyqo/examples',
+      'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'xmake', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux'],
     create: async function (fullPath, name, progressReporter) {
@@ -1040,7 +1040,7 @@ const templates = {
       'A project featuring a rotating cube using the PSYQo SDK and an xmake-based build system.',
     url: 'https://github.com/pcsx-redux/nugget/tree/main/psyqo#how',
     examples:
-      'https://github.com/grumpycoders/pcsx-redux/tree/main/src/mips/psyqo/examples',
+      'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'xmake', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux'],
     create: async function (fullPath, name, progressReporter) {

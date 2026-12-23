@@ -314,7 +314,7 @@ int main(int argc, const char **argv) {
              0,
             "PSX.Dev / ps1-bare-metal CMake example\n"
             "PCSX-Redux project\n"
-            "https://github.com/grumpycoders/pcsx-redux\n"
+            "https://github.com/pcsx-redux/pcsx-redux\n"
             "https://github.com/spicyjpeg/ps1-bare-metal"
         );
 
