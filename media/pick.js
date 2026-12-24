@@ -37,7 +37,7 @@ const pages = {
     url: 'https://learn.consoledev.net/the-machine/'
   },
   psyqo: {
-    title: 'The PSYQo guide',
+    title: 'the PSYQo guide',
     url: 'https://github.com/pcsx-redux/nugget/tree/main/psyqo#how'
   },
   bareMetal: {
@@ -45,7 +45,7 @@ const pages = {
     url: 'https://github.com/spicyjpeg/ps1-bare-metal'
   },
   nugget: {
-    title: 'The nugget documentation',
+    title: 'the nugget documentation',
     url: 'https://github.com/pcsx-redux/nugget/blob/main/doc/README.md'
   }
 }
@@ -184,6 +184,7 @@ export function render(container, actions) {
 
   for (const [key, question] of Object.entries(questions)) {
     const group = document.createElement('fieldset')
+    group.style.border = '1px solid var(--vscode-widget-border, #8884)'
     const legend = document.createElement('legend')
     legend.textContent = question.text
     group.append(legend)
