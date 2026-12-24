@@ -3,7 +3,7 @@ A PlayStation program is built on your computer and run somewhere else, here in 
 - the compiler, which turns C++ into code for the PlayStation's processor
 - make and Git, which build the project and fetch its library
 - PCSX-Redux, the emulator
-- the VS Code extensions: C/C++ for the debugger, clangd for completion and errors as you type, and MIPS assembly
+- the VS Code extensions: C/C++ for the debugger, and clangd for completion and errors as you type
 
 The first time, clangd offers to download its language server: accept.
 
