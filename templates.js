@@ -824,6 +824,45 @@ async function copyTemplateDirectory(git, fullPath, name, templates, data) {
   }
 }
 
+// The create() of a template: its repository and generated files, then the
+// files under templates/common and templates/<directory>, then what is left.
+function fromTemplate(template, directory, finish) {
+  return async function (fullPath, name, progressReporter, tools) {
+    const git = await createGitRepository(fullPath, template, progressReporter)
+    await copyTemplateDirectory(
+      git,
+      fullPath,
+      name,
+      [
+        path.join(extensionUri.fsPath, 'templates', 'common'),
+        path.join(extensionUri.fsPath, 'templates', ...directory.split('/'))
+      ],
+      {
+        projectName: name,
+        isCMake: template === bareMetalCMakeTemplate
+      }
+    )
+    if (finish) await finish(fullPath, progressReporter, tools)
+  }
+}
+
+async function setUpPythonEnv(fullPath, progressReporter) {
+  progressReporter.report({ message: 'Setting up Python environment...' })
+  await createPythonEnv(
+    fullPath,
+    'env',
+    [],
+    [path.join(fullPath, 'ps1-bare-metal', 'tools', 'requirements.txt')]
+  )
+}
+
+function unpackPsyqInto(message) {
+  return async function (fullPath, progressReporter, tools) {
+    progressReporter.report({ message })
+    await tools.psyq.unpack(path.join(fullPath, 'third_party', 'psyq'))
+  }
+}
+
 const templates = {
   nugget_empty: {
     name: 'Empty (Nugget)',
@@ -834,28 +873,7 @@ const templates = {
     examples: 'https://github.com/pcsx-redux/nugget/tree/main/examples',
     requiredTools: ['git', 'make', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        baseNuggetTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(
-            extensionUri.fsPath,
-            'templates',
-            'bare-metal',
-            'empty-nugget'
-          )
-        ],
-        { projectName: name, isCMake: false }
-      )
-    }
+    create: fromTemplate(baseNuggetTemplate, 'bare-metal/empty-nugget')
   },
   cmake_empty: {
     name: 'Empty (CMake)',
@@ -873,42 +891,7 @@ const templates = {
       'toolchain'
     ],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        bareMetalCMakeTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(
-            extensionUri.fsPath,
-            'templates',
-            'bare-metal',
-            'empty-cmake'
-          )
-        ],
-        { projectName: name, isCMake: true }
-      )
-      progressReporter.report({ message: 'Setting up Python environment...' })
-      await createPythonEnv(
-        fullPath,
-        'env',
-        [],
-        [
-          path.join(
-            fullPath,
-            'ps1-bare-metal',
-            'tools',
-            'requirements.txt'
-          )
-        ]
-      )
-    }
+    create: fromTemplate(bareMetalCMakeTemplate, 'bare-metal/empty-cmake', setUpPythonEnv)
   },
   cmake_cube: {
     name: 'Cube (CMake)',
@@ -926,42 +909,7 @@ const templates = {
       'toolchain'
     ],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        bareMetalCMakeTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(
-            extensionUri.fsPath,
-            'templates',
-            'bare-metal',
-            'cmake-cube'
-          )
-        ],
-        { projectName: name, isCMake: true }
-      )
-      progressReporter.report({ message: 'Setting up Python environment...' })
-      await createPythonEnv(
-        fullPath,
-        'env',
-        [],
-        [
-          path.join(
-            fullPath,
-            'ps1-bare-metal',
-            'tools',
-            'requirements.txt'
-          )
-        ]
-      )
-    }
+    create: fromTemplate(bareMetalCMakeTemplate, 'bare-metal/cmake-cube', setUpPythonEnv)
   },
   xmake_empty: {
     name: 'Empty (xmake)',
@@ -972,28 +920,7 @@ const templates = {
     examples: 'https://github.com/pcsx-redux/nugget/tree/main/examples',
     requiredTools: ['git', 'xmake', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        baseXMakeTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(
-            extensionUri.fsPath,
-            'templates',
-            'bare-metal',
-            'empty-xmake'
-          )
-        ],
-        { projectName: name, isCMake: false }
-      )
-    }
+    create: fromTemplate(baseXMakeTemplate, 'bare-metal/empty-xmake')
   },
   psyq_cube: {
     name: 'Psy-Q Cube',
@@ -1003,25 +930,7 @@ const templates = {
     examples: 'https://github.com/ABelliqueux/nolibgs_hello_worlds',
     requiredTools: ['git', 'make', 'toolchain', 'psyq'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter, tools) {
-      const git = await createGitRepository(
-        fullPath,
-        psyqTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(extensionUri.fsPath, 'templates', 'psyq', 'cube')
-        ],
-        { projectName: name, isCMake: false }
-      )
-      progressReporter.report({ message: 'Unpacking psyq...' })
-      await tools.psyq.unpack(path.join(fullPath, 'third_party', 'psyq'))
-    }
+    create: fromTemplate(psyqTemplate, 'psyq/cube', unpackPsyqInto('Unpacking psyq...'))
   },
   psyqo_hello: {
     name: 'PSYQo Hello World',
@@ -1032,23 +941,7 @@ const templates = {
       'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'make', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        psyqoTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(extensionUri.fsPath, 'templates', 'psyqo', 'hello')
-        ],
-        { projectName: name, isCMake: false }
-      )
-    }
+    create: fromTemplate(psyqoTemplate, 'psyqo/hello')
   },
   psyqo_cube: {
     name: 'PSYQo Cube',
@@ -1059,23 +952,7 @@ const templates = {
       'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'make', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        psyqoTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(extensionUri.fsPath, 'templates', 'psyqo', 'cube')
-        ],
-        { projectName: name, isCMake: false }
-      )
-    }
+    create: fromTemplate(psyqoTemplate, 'psyqo/cube')
   },
   psyqo_hello_xmake: {
     name: 'PSYQo Hello World (xmake)',
@@ -1087,23 +964,7 @@ const templates = {
       'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'xmake', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        psyqoXMakeTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(extensionUri.fsPath, 'templates', 'psyqo', 'hello-xmake')
-        ],
-        { projectName: name, isCMake: false }
-      )
-    }
+    create: fromTemplate(psyqoXMakeTemplate, 'psyqo/hello-xmake')
   },
   psyqo_cube_xmake: {
     name: 'PSYQo Cube (xmake)',
@@ -1115,23 +976,7 @@ const templates = {
       'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'xmake', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        psyqoXMakeTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(extensionUri.fsPath, 'templates', 'psyqo', 'cube-xmake')
-        ],
-        { projectName: name, isCMake: false }
-      )
-    }
+    create: fromTemplate(psyqoXMakeTemplate, 'psyqo/cube-xmake')
   },
   psyq_netyaroze: {
     name: 'Net Yaroze Sprite',
@@ -1142,25 +987,7 @@ const templates = {
     examples: 'https://github.com/gwald/netyaroze_demo',
     requiredTools: ['git', 'make', 'toolchain', 'psyq'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter, tools) {
-      const git = await createGitRepository(
-        fullPath,
-        netyarozeTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(extensionUri.fsPath, 'templates', 'psyq', 'net-yaroze')
-        ],
-        { projectName: name, isCMake: false }
-      )
-      progressReporter.report({ message: 'Unpacking Net Yaroze...' })
-      await tools.psyq.unpack(path.join(fullPath, 'third_party', 'psyq'))
-    }
+    create: fromTemplate(netyarozeTemplate, 'psyq/net-yaroze', unpackPsyqInto('Unpacking Net Yaroze...'))
   }
 }
 
