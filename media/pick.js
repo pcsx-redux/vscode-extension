@@ -51,7 +51,7 @@ const pages = {
 }
 
 const templates = {
-  book_tour: 'The book, chapter 1: tour',
+  book_tour: '1. The machine: tour, under The book',
   psyqo_cube: 'PSYQo Cube',
   psyqo_hello: 'PSYQo Hello World',
   cmake_cube: 'Cube (CMake)',

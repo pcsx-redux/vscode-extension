@@ -714,9 +714,10 @@ function bookTemplate(example) {
     name: 'Makefile',
     type: 'textarray',
     content: [
-      '# python.org\'s installer for Windows has no python3.',
+      '# python.org\'s installer for Windows has no python3, and by default it',
+      '# only puts the py launcher in PATH.',
       'ifeq ($(OS),Windows_NT)',
-      'PYTHON ?= python',
+      'PYTHON ?= $(if $(filter 1,$(shell python -c "print(1)")),python,py)',
       'export PYTHON',
       'endif',
       '',
@@ -1133,8 +1134,11 @@ exports.createProjectFromTemplate = async function (tools, options) {
       progressResolver()
       resolver(fullPath)
     })
-    .catch((err) => {
+    .catch(async (err) => {
       progressResolver()
+      // A half project would only stand in the way of the next try. The
+      // directory did not exist before.
+      await fs.remove(fullPath).catch(() => {})
       rejecter(err)
     })
   return ret

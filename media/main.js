@@ -20,9 +20,10 @@ import { render as renderPicker } from './pick.js'
 
   // Opens the TEMPLATES tab on the category of one template, and scrolls to it.
   function showTemplate (key) {
+    // After a tool that needs a reboot, the tab only says so.
+    document.getElementById('main-panels').activeid = 'templates-tab'
     const element = document.getElementById('template-' + key)
     if (!element) return
-    document.getElementById('main-panels').activeid = 'templates-tab'
     const index = templateCategories.indexOf(templates[key].category)
     document.getElementById('categories').activeid = 'category-' + index
     // The tab has to be shown before there is anything to scroll to.
