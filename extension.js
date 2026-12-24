@@ -457,6 +457,8 @@ function launchRedux () {
 }
 
 function restorePsyq () {
+  // The project may link third_party/psyq to anywhere on the disk.
+  if (!requireTrust()) return
   if (vscode.workspace.workspaceFolders) {
     tools
       .maybeInstall('psyq')

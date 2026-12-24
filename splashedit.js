@@ -79,8 +79,9 @@ async function install() {
   // The previous install is only replaced once the new one has unpacked. It moves
   // away whole, or not at all if Windows holds it because the editor is running.
   const previous = installDir() + '.old'
-  await fs.remove(previous)
   if (await fs.pathExists(installDir())) {
+    // Without an install in place, the leftover may be the only copy.
+    await fs.remove(previous)
     try {
       await fs.rename(installDir(), previous)
     } catch (error) {
