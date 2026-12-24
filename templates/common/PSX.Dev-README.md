@@ -3,6 +3,17 @@
 
 Welcome to your new PSX.Dev project!
 
+{{#book}}
+This is the `{{example}}` example of chapter {{number}} of
+[Learning the PlayStation]({{{url}}}). Its source is in
+`examples/{{example}}/`.
+{{#disc}}
+
+It also builds a disc image, for which you need Python. Before debugging, open
+`examples/{{example}}/{{example}}.cue` in PCSX-Redux (File, Open Disk Image).
+{{/disc}}
+
+{{/book}}
 In order to build your project, open the command palette (Ctrl+Shift+P) and run
 the "PSX.Dev: Build Debug" command, or the "PSX.Dev: Build Release" command to
 build it in release mode (enabling additional optimizations that would interfere

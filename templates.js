@@ -1,5 +1,6 @@
 'use strict'
 
+const os = require('node:os')
 const path = require('node:path')
 const fs = require('fs-extra')
 const Mustache = require('mustache')
@@ -7,6 +8,7 @@ const { simpleGit } = require('simple-git')
 const tools = require('./tools.js')
 const terminal = require('./terminal.js')
 const progressNotification = require('./progressnotification.js')
+const book = require('./book.js')
 
 let extensionUri
 
@@ -683,6 +685,54 @@ const netyarozeTemplate = combine(psyqTemplate, {
     }
   ]
 })
+
+// A book example keeps the place it has in ps1dev/learn, under examples/, so
+// its Makefile builds unchanged. The Makefile at the root only forwards to it,
+// which keeps the tasks and commands of the other templates working.
+function bookTemplate(example) {
+  const dir = 'examples/' + example.name
+  const elf = dir + '/' + example.name + '.elf'
+  // A copy to edit, as combine() cannot replace a value, only add to a list.
+  const template = structuredClone(baseNuggetTemplate)
+  const file = (name) => template.files.find((file) => file.name === name)
+  const debug = file('.vscode/launch.json').content.configurations[0]
+  debug.program = '${workspaceFolder}/' + elf
+  debug.postRemoteConnectCommands = [
+    { text: 'monitor reset shellhalt' },
+    { text: 'load ./' + elf }
+  ]
+  if (example.disc) {
+    file('.gitignore').content.push(
+      '*.bin',
+      '*.cue',
+      '*.raw',
+      'level.dat',
+      'level-sum.hh'
+    )
+  }
+  template.files.push({
+    name: 'Makefile',
+    type: 'textarray',
+    content: [
+      '# python.org\'s installer for Windows has no python3.',
+      'ifeq ($(OS),Windows_NT)',
+      'PYTHON ?= python',
+      'export PYTHON',
+      'endif',
+      '',
+      'all:',
+      '\t$(MAKE) -C ' + dir + ' all',
+      '',
+      'clean:',
+      '\t$(MAKE) -C ' + dir + ' clean',
+      '',
+      '.PHONY: all clean',
+      ''
+    ]
+  })
+  template.modules[0].commit = book.learn.nugget
+  return template
+}
 /* eslint-enable no-template-curly-in-string */
 
 async function createGitRepository(fullPath, template, progressReporter) {
@@ -714,7 +764,7 @@ async function createGitRepository(fullPath, template, progressReporter) {
         await git.add(module.name)
       }
     }
-    git.submoduleUpdate({ '--init': null, '--recursive': null })
+    await git.submoduleUpdate({ '--init': null, '--recursive': null })
   }
 
   return git
@@ -1114,8 +1164,95 @@ const templates = {
   }
 }
 
+// The files of one example, cut out of a clone of ps1dev/learn.
+async function copyBookExample(git, fullPath, example) {
+  const clone = await fs.mkdtemp(path.join(os.tmpdir(), 'psxdev-learn-'))
+  try {
+    await simpleGit().clone(book.learn.url, clone)
+    await simpleGit(clone).checkout(book.learn.commit)
+    const files = [
+      'examples/book.mk',
+      'examples/' + example.name,
+      'ci/ci.hh',
+      'ci/vram.hh'
+    ]
+    if (example.disc) files.push('tools/make-disc.py')
+    for (const file of files) {
+      await fs.copy(path.join(clone, file), path.join(fullPath, file))
+      await git.add(file)
+    }
+  } finally {
+    await fs.remove(clone)
+  }
+}
+
+// clangd reads the flags of the PSYQo templates, plus the example's two
+// include directories.
+async function writeBookClangdFiles(git, fullPath, example) {
+  const psyqo = path.join(extensionUri.fsPath, 'templates', 'psyqo', 'cube')
+  await fs.copy(
+    path.join(psyqo, '.clangd'),
+    path.join(fullPath, '.clangd')
+  )
+  const flags = await fs.readFile(
+    path.join(psyqo, 'compile_flags.txt'),
+    'utf8'
+  )
+  await fs.writeFile(
+    path.join(fullPath, 'compile_flags.txt'),
+    flags.trimEnd() + '\n-Ici\n-Iexamples/' + example.name + '\n'
+  )
+  await git.add(['.clangd', 'compile_flags.txt'])
+}
+
+for (const example of book.examples) {
+  const { number, name, chapter } = example
+  const requiredTools = ['git', 'make', 'toolchain']
+  if (example.disc) requiredTools.push('python')
+  templates['book_' + name] = {
+    name: number + '. ' + chapter.title + ': ' + name,
+    category: 'The book',
+    description: example.description,
+    url: 'https://learn.consoledev.net/' + chapter.page + '/',
+    examples:
+      'https://github.com/ps1dev/learn/tree/main/examples/' + name,
+    requiredTools,
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
+    create: async function (fullPath, projectName, progressReporter) {
+      const git = await createGitRepository(
+        fullPath,
+        bookTemplate(example),
+        progressReporter
+      )
+      progressReporter.report({ message: 'Fetching the example...' })
+      await copyBookExample(git, fullPath, example)
+      await writeBookClangdFiles(git, fullPath, example)
+      await copyTemplateDirectory(
+        git,
+        fullPath,
+        projectName,
+        [path.join(extensionUri.fsPath, 'templates', 'common')],
+        {
+          projectName,
+          isCMake: false,
+          book: {
+            url: 'https://learn.consoledev.net/' + chapter.page + '/',
+            number,
+            example: name,
+            disc: example.disc
+          }
+        }
+      )
+    }
+  }
+}
+
 exports.list = templates
 exports.categories = {
+  'The book': {
+    description:
+      'The examples of "Learning the PlayStation" (learn.consoledev.net), in the order of its chapters. Documentation opens the chapter that walks through the example. Each project is fetched from ps1dev/learn when you create it.'
+  },
   'Bare metal': {
     description:
       'Bare metal projects. These examples are using little to no external dependencies to work.'
