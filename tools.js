@@ -935,7 +935,8 @@ exports.install = async (toInstall, force) => {
         )
       }
     } catch (error) {
-      failure = failure || error
+      // A terminal that exits nonzero rejects with no value at all.
+      failure = failure || error || new Error('Installing ' + tool + ' failed.')
     }
   }
   if (failure) throw failure

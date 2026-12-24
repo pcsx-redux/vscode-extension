@@ -48,7 +48,18 @@ exports.check = async () => {
   return binary !== undefined && fs.pathExists(binary)
 }
 
-exports.install = async () => {
+// A second click while the download runs gets the same install, not a second one
+// over the same staging directory.
+let installing
+
+exports.install = () => {
+  installing ??= install().finally(() => {
+    installing = undefined
+  })
+  return installing
+}
+
+async function install() {
   if (!archive) {
     throw new Error(
       'SplashEdit NG has builds for Windows and Linux on x86-64, and for macOS on Apple silicon.'
@@ -80,7 +91,12 @@ exports.install = async () => {
       )
     }
   }
-  await fs.rename(staging, installDir())
+  try {
+    await fs.rename(staging, installDir())
+  } catch (error) {
+    if (await fs.pathExists(previous)) await fs.rename(previous, installDir())
+    throw error
+  }
   await fs.remove(previous)
 }
 

@@ -100,12 +100,14 @@ class PSXDevPanel {
               .then((tools) => {
                 this._panel.webview.postMessage({ command: 'tools', tools })
               })
-              .catch((err) => {
+              .catch(async (err) => {
+                vscode.window.showErrorMessage(err.message)
+                // Some of the batch may have installed before the failure.
+                await tools.refreshAll()
                 this._panel.webview.postMessage({
                   command: 'tools',
                   tools: tools.list
                 })
-                vscode.window.showErrorMessage(err.message)
               })
             break
           case 'openWalkthrough':
@@ -374,12 +376,21 @@ async function trackWalkthrough (context) {
   const isProject =
     folder !== undefined &&
     fs.existsSync(path.join(folder, 'third_party', 'nugget'))
+  // Only the first folder is the project: in a multi-root workspace, the others
+  // don't count.
+  const inProject = (workspaceFolder) =>
+    isProject && workspaceFolder?.uri.fsPath === folder
   context.subscriptions.push(
     vscode.debug.onDidStartDebugSession((session) => {
-      if (isProject && session.type === 'cppdbg') done('debugStarted')
+      if (inProject(session.workspaceFolder) && session.type === 'cppdbg') {
+        done('debugStarted')
+      }
     }),
     vscode.workspace.onDidSaveTextDocument((document) => {
-      if (isProject && /\.(c|cpp)$/.test(document.fileName)) done('sourceSaved')
+      const owner = vscode.workspace.getWorkspaceFolder(document.uri)
+      if (inProject(owner) && /\.(c|cpp)$/.test(document.fileName)) {
+        done('sourceSaved')
+      }
     })
   )
   // VS Code only ticks a step for a context set while it knows the walkthrough,
