@@ -911,27 +911,34 @@ exports.install = async (toInstall, force) => {
   if (requiresReboot) {
     return true
   }
+  // One tool that fails, or has no build for this system, doesn't stop the others.
+  let failure
   for (const tool of toInstall) {
     if (!force && (await checkInstalled(tool))) continue
-    if (tools[tool].install) {
-      if (typeof tools[tool].install === 'string') {
-        vscode.env.openExternal(vscode.Uri.parse(tools[tool].install))
-      } else {
-        await tools[tool].install(force)
+    try {
+      if (tools[tool].install) {
+        if (typeof tools[tool].install === 'string') {
+          vscode.env.openExternal(vscode.Uri.parse(tools[tool].install))
+        } else {
+          await tools[tool].install(force)
+        }
+      } else if (tools[tool].type === 'extension') {
+        const extensionId = tools[tool].id
+        await vscode.commands.executeCommand(
+          'workbench.extensions.installExtension',
+          extensionId
+        )
+      } else if (tools[tool].type === 'archive') {
+        await downloader.downloadFile(
+          tools[tool].url,
+          vscode.Uri.joinPath(globalStorageUri, tools[tool].filename).fsPath
+        )
       }
-    } else if (tools[tool].type === 'extension') {
-      const extensionId = tools[tool].id
-      await vscode.commands.executeCommand(
-        'workbench.extensions.installExtension',
-        extensionId
-      )
-    } else if (tools[tool].type === 'archive') {
-      await downloader.downloadFile(
-        tools[tool].url,
-        vscode.Uri.joinPath(globalStorageUri, tools[tool].filename).fsPath
-      )
+    } catch (error) {
+      failure = failure || error
     }
   }
+  if (failure) throw failure
   return requiresReboot
 }
 
