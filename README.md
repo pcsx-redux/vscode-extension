@@ -35,6 +35,7 @@ The TOOLS tab installs the tools on the most common systems. Where that does not
 - Only Windows and Ubuntu have been used much.
 - The extension does not work in a browser, as it runs external tools. A remote SSH session may work but has not been tested.
 - On Linux, PCSX-Redux is an AppImage and needs FUSE (the `fusermount` program).
+- The ARM64 build of VS Code on Windows has no PCSX-Redux or SplashEdit NG build yet.
 - PCSX-Redux is always downloaded by the extension; a copy already installed on the system does not count as installed.
 - SplashEdit NG has builds for Windows and Linux on x86-64 (glibc 2.38 or newer), and for macOS on Apple silicon.
 

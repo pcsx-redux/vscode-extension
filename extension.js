@@ -245,7 +245,7 @@ class PSXDevPanel {
               </ul>
               <hr/>
               <p>Using this extension, you can install and maintain the necessary tools to develop PS1 software, and create projects based on templates. Click on the tabs above to get started. </p>
-              <p>You can always use the commands in the Command Palette (Ctrl+Shift+P) to access this panel again. Search for the <b>PSX.Dev: Show Panel</b> command.</p>
+              <p>You can always use the commands in the Command Palette (Ctrl+Shift+P) to access this panel again. Search for the <b>PSX.Dev: Show panel</b> command.</p>
               <p><b>TEMPLATES</b> creates a new project, once its required tools are installed.</p>
               <p><b>TOOLS</b> installs what is missing; where it can't, see the <vscode-link href="https://github.com/pcsx-redux/nugget/blob/main/psyqo/GETTING_STARTED.md" target="_blank">installation instructions</vscode-link>.</p>
               <p>And finally, the <b>Refresh</b> button above will rescan the list of tools installed on your system.</p>
