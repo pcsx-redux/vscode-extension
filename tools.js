@@ -626,9 +626,9 @@ async function findPython() {
        * popping up and prompting the user to install Python.
        *
        * A kludge is thus needed here in order to prevent this from happening.
-       * We'll first check for any UWP Python installations, then search PATH
-       * manually and skip the fake binaries if none was found. This ensures
-       * both UWP and non-UWP installs will be detected somewhat reliably.
+       * We run the non-empty executables found in PATH first, and only try the
+       * empty ones if Windows lists a UWP Python package. This ensures both UWP
+       * and non-UWP installs will be detected somewhat reliably.
        *
        * IMPORTANT: this assumes that the project's build system will also be
        * able to detect and ignore the fake executables (rather than e.g.
