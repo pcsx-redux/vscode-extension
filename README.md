@@ -17,10 +17,10 @@ The same steps are in VS Code's walkthrough: run `Welcome: Open Walkthrough` and
 ## Where to go next
 
 - [Learning the PlayStation](https://learn.consoledev.net), the book, for anyone new to the console.
+- [SplashEdit NG](https://github.com/psxsplash/splashedit-ng), for making a game with little or no programming. The TOOLS tab downloads its nightly build.
 - [Hardware reference](https://psx-spx.consoledev.net/dev/), for what each register does.
 - [PSYQo guide](https://github.com/pcsx-redux/nugget/tree/main/psyqo#how), for the C++ library the PSYQo templates use.
 - [tools.psx.dev](https://tools.psx.dev), tools that run in your browser.
-- [SplashEdit NG](https://github.com/psxsplash/splashedit-ng), a scene editor for making a game without setting up a compiler. The TOOLS tab downloads its nightly build.
 - [PSX.Dev](https://psx.dev/) and the [Discord server](https://discord.gg/QByKPpH).
 
 ## Installing

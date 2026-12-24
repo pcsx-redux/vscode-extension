@@ -108,6 +108,12 @@ class PSXDevPanel {
                 vscode.window.showErrorMessage(err.message)
               })
             break
+          case 'openWalkthrough':
+            vscode.commands.executeCommand(
+              'workbench.action.openWalkthrough',
+              'grumpycoders.psx-dev#psxDev'
+            )
+            break
           case 'launchRedux':
             launchRedux()
             break
@@ -227,21 +233,21 @@ class PSXDevPanel {
           <vscode-panel-view id="welcome-view">
             <div>
               <h1>Welcome to the PSX.Dev VSCode extension</h1>
+              <vscode-button id="open-walkthrough">Make your first program</vscode-button>
               <h2>New here?</h2>
               <ul>
                 <li><vscode-link href="https://learn.consoledev.net" target="_blank">Learning the PlayStation</vscode-link>, the book: for anyone who has never written a program for this console.</li>
+                <li><vscode-link href="https://github.com/psxsplash/splashedit-ng" target="_blank">SplashEdit NG</vscode-link>: for making a game with little or no programming. Download it in the TOOLS tab; there is only a nightly build so far.</li>
                 <li><vscode-link href="https://psx-spx.consoledev.net/dev/" target="_blank">Hardware reference</vscode-link>: for when you want to know what a register does.</li>
                 <li><vscode-link href="https://github.com/pcsx-redux/nugget/tree/main/psyqo#how" target="_blank">PSYQo guide</vscode-link>: for C++ programmers, the library behind the PSYQo templates.</li>
                 <li><vscode-link href="https://tools.psx.dev" target="_blank">tools.psx.dev</vscode-link>: tools that run in your browser, for preparing and inspecting game data.</li>
-                <li><vscode-link href="https://github.com/psxsplash/splashedit-ng" target="_blank">SplashEdit NG</vscode-link>: for people who want to make a game without setting up a compiler. Download it in the TOOLS tab; there is only a nightly build so far.</li>
-                <li><vscode-link href="https://discord.gg/QByKPpH" target="_blank">Discord</vscode-link>: for anyone with a question.</li>
+                <li><vscode-link href="https://psx.dev/" target="_blank">PSX.Dev</vscode-link> and the <vscode-link href="https://discord.gg/QByKPpH" target="_blank">Discord server</vscode-link>: for everything else, and anyone with a question.</li>
               </ul>
               <hr/>
               <p>Using this extension, you can install and maintain the necessary tools to develop PS1 software, and create projects based on templates. Click on the tabs above to get started. </p>
               <p>You can always use the commands in the Command Palette (Ctrl+Shift+P) to access this panel again. Search for the <b>PSX.Dev: Show Panel</b> command.</p>
-              <p>You can access more information about PlayStation 1 development on the <vscode-link href="https://psx.dev/" target="_blank">PSX.Dev website</vscode-link>. Please do not hesitate to join the <vscode-link href="https://discord.gg/QByKPpH" target="_blank">Discord server</vscode-link>!</p>
-              <p>The TEMPLATE panel will let you create a new project based on some provided templates. Each template has a set of required and recommended tools. The required tools are going to be necessary to create and build a project, while the recommended tools will be necessary to launch and debug it.</p>
-              <p>The TOOLS panel will have the ability to install the tools on the most popular platforms, but there's definitely corner cases when it won't work. When manual installation is required, either look at the homepage provided for each tool, or check the <vscode-link href="https://github.com/pcsx-redux/nugget/blob/main/psyqo/GETTING_STARTED.md" target="_blank">installation instructions</vscode-link> provided in the documentation. Additionally, the panel can leverage <vscode-link href="https://docs.brew.sh/Homebrew-on-Linux" target="_blank">Linuxbrew</vscode-link> to install dependencies on an unsupported Linux platform.</p>
+              <p><b>TEMPLATES</b> creates a new project, once its required tools are installed.</p>
+              <p><b>TOOLS</b> installs what is missing; where it can't, see the <vscode-link href="https://github.com/pcsx-redux/nugget/blob/main/psyqo/GETTING_STARTED.md" target="_blank">installation instructions</vscode-link>.</p>
               <p>And finally, the <b>Refresh</b> button above will rescan the list of tools installed on your system.</p>
               <hr/>
               <p>Before debugging a PlayStation 1 application, you'll need to have a target able to run PlayStation 1 code accessible through the gdb protocol. You can <vscode-link href="https://unirom.github.io/debug_gdb/" target="_blank">connect to a real PlayStation 1</vscode-link>, or you can run an emulator with a gdb server. You can click the button below to launch the <vscode-link href="https://pcsx-redux.consoledev.net" target="_blank">PCSX-Redux</vscode-link> PlayStation 1 emulator in debugger mode.</p><br/>

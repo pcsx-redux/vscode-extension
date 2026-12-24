@@ -1,7 +1,7 @@
 # Changelog
 
 - 0.7.0
-  - A "New here?" list at the top of the panel: the book, the hardware reference, the PSYQo guide, tools.psx.dev, SplashEdit NG and Discord.
+  - A "Make your first program" button and a "New here?" list at the top of the panel: the book, SplashEdit NG, the hardware reference, the PSYQo guide, tools.psx.dev and Discord. The rest of the welcome text is shorter.
   - The walkthrough goes from nothing to a cube that you changed yourself.
   - SplashEdit NG, the scene editor, can be downloaded and started from the TOOLS tab (nightly builds).
   - clangd works in every new project, and is now the IntelliSense engine there; cpptools still runs the debugger.

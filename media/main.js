@@ -303,6 +303,9 @@ import {
       toolsView.appendChild(spinner)
       vscode.postMessage({ command: 'refreshTools' })
     })
+    document.getElementById('open-walkthrough').addEventListener('click', () => {
+      vscode.postMessage({ command: 'openWalkthrough' })
+    })
     document.getElementById('launch-redux').addEventListener('click', () => {
       vscode.postMessage({ command: 'launchRedux' })
     })
