@@ -5,6 +5,9 @@
   - The walkthrough goes from nothing to a cube that you changed yourself.
   - SplashEdit NG, the scene editor, can be downloaded and started from the TOOLS tab (nightly builds).
   - clangd works in every new project, and is now the IntelliSense engine there; cpptools still runs the debugger.
+  - Fixed on Windows: Python from python.org was not found, installing CMake never finished, and PCSX-Redux did not start from a path with spaces.
+  - "Install recommended tools" installs the VS Code extensions, and one tool that fails no longer stops the others.
+  - Fixed: the macOS Homebrew installer command.
   - Fixed: the Empty (Nugget) and the three xmake templates build again, and the CMake templates configure again.
   - New readme; this changelog moved to CHANGELOG.md.
 - 0.6.8
