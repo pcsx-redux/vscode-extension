@@ -65,9 +65,23 @@ exports.install = async () => {
     await execFile('tar', ['-xzf', tarball, '-C', staging])
     await fs.remove(tarball)
   }
-  // The previous install is only replaced once the new one has unpacked.
-  await fs.remove(installDir())
+  // The previous install is only replaced once the new one has unpacked. It moves
+  // away whole, or not at all if Windows holds it because the editor is running.
+  const previous = installDir() + '.old'
+  await fs.remove(previous)
+  if (await fs.pathExists(installDir())) {
+    try {
+      await fs.rename(installDir(), previous)
+    } catch (error) {
+      await fs.remove(staging)
+      throw new Error(
+        'Could not replace SplashEdit NG. Close it, then download again.',
+        { cause: error }
+      )
+    }
+  }
   await fs.rename(staging, installDir())
+  await fs.remove(previous)
 }
 
 exports.launch = async () => {
