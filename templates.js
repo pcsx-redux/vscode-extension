@@ -1027,7 +1027,10 @@ async function writeBookClangdFiles(git, fullPath, example) {
   )
   await fs.writeFile(
     path.join(fullPath, 'compile_flags.txt'),
-    flags.trimEnd() + '\n-Ici\n-Iexamples/' + example.name + '\n'
+    // voices encodes its samples at compile time, past clang's default limit.
+    flags.trimEnd() +
+      '\n-Ici\n-Iexamples/' + example.name +
+      '\n-fconstexpr-steps=10000000\n'
   )
   await git.add(['.clangd', 'compile_flags.txt'])
 }
