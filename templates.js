@@ -717,7 +717,7 @@ function bookTemplate(example) {
       '# python.org\'s installer for Windows has no python3, and by default it',
       '# only puts the py launcher in PATH.',
       'ifeq ($(OS),Windows_NT)',
-      'PYTHON ?= $(if $(filter 1,$(shell python -c "print(1)")),python,py)',
+      'PYTHON ?= $(if $(filter 1,$(shell python3 -c "print(1)")),python3,$(if $(filter 1,$(shell python -c "print(1)")),python,py))',
       'export PYTHON',
       'endif',
       '',
@@ -1111,11 +1111,16 @@ exports.createProjectFromTemplate = async function (tools, options) {
       'The project name contains invalid characters. Please use only letters, numbers, dashes and underscores.'
     )
   }
-  if (await fs.exists(fullPath)) {
-    throw new Error('The project directory already exists.')
-  }
   if (fullPath.includes(' ')) {
     throw new Error('The project path cannot contain spaces.')
+  }
+  // Making the directory here says it is this call's to remove if it fails.
+  await fs.mkdirp(options.path)
+  try {
+    await fs.mkdir(fullPath)
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+    throw new Error('The project directory already exists.')
   }
   let resolver
   let rejecter
@@ -1136,8 +1141,7 @@ exports.createProjectFromTemplate = async function (tools, options) {
     })
     .catch(async (err) => {
       progressResolver()
-      // A half project would only stand in the way of the next try. The
-      // directory did not exist before.
+      // A half project would only stand in the way of the next try.
       await fs.remove(fullPath).catch(() => {})
       rejecter(err)
     })

@@ -640,7 +640,8 @@ async function findPython() {
       const aliases = []
       const runs = async (fullPath) => {
         try {
-          await execFile(fullPath, ['--version'])
+          // Fails on a Python 2, which also answers to --version.
+          await execFile(fullPath, ['-c', 'import venv'])
           return true
         } catch (error) {
           return false

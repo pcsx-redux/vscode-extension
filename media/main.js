@@ -19,7 +19,13 @@ import { render as renderPicker } from './pick.js'
   let templateCategories = []
 
   // Opens the TEMPLATES tab on the category of one template, and scrolls to it.
+  let pendingTemplate
   function showTemplate (key) {
+    // The templates may still be on their way.
+    if (!templates) {
+      pendingTemplate = key
+      return
+    }
     // After a tool that needs a reboot, the tab only says so.
     document.getElementById('main-panels').activeid = 'templates-tab'
     const element = document.getElementById('template-' + key)
@@ -210,6 +216,10 @@ import { render as renderPicker } from './pick.js'
           }
           templatesDiv.appendChild(panels)
           templateView.appendChild(templatesDiv)
+          if (pendingTemplate) {
+            showTemplate(pendingTemplate)
+            pendingTemplate = undefined
+          }
         }
         break
       case 'tools':
