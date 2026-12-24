@@ -635,15 +635,16 @@ async function findPython() {
        * blindly executing 'python'). This is currently the case for the
        * CMake-based templates.
        */
-      let hasUWPPython
-      try {
-        const result = await execFile('powershell', [
-          '-c',
-          'Get-AppxPackage -Name PythonSoftwareFoundation.Python.*'
-        ])
-        hasUWPPython = (result.stdout.trim() !== '')
-      } catch (error) {
-        hasUWPPython = false
+      // Real executables first, the empty Store aliases only if none of them
+      // runs: asking PowerShell about Store packages takes seconds.
+      const aliases = []
+      const runs = async (fullPath) => {
+        try {
+          await execFile(fullPath, ['--version'])
+          return true
+        } catch (error) {
+          return false
+        }
       }
       for (const command of ['python3', 'python', 'py']) {
         // Without nothrow, a missing python3 (python.org's installer has none)
@@ -652,16 +653,22 @@ async function findPython() {
           (await which(command, { all: true, nothrow: true })) || []
         for (const fullPath of matches) {
           const stats = await fs.stat(fullPath)
-          if (!stats.size && !hasUWPPython) {
-            continue
-          }
-          try {
-            await execFile(fullPath, ['--version'])
-          } catch (error) {
-            continue
-          }
-          return fullPath
+          if (!stats.size) aliases.push(fullPath)
+          else if (await runs(fullPath)) return fullPath
         }
+      }
+      if (!aliases.length) return null
+      try {
+        const result = await execFile('powershell', [
+          '-c',
+          'Get-AppxPackage -Name PythonSoftwareFoundation.Python.*'
+        ])
+        if (result.stdout.trim() === '') return null
+      } catch (error) {
+        return null
+      }
+      for (const fullPath of aliases) {
+        if (await runs(fullPath)) return fullPath
       }
       return null
     default:
