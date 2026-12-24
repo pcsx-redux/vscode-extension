@@ -72,6 +72,11 @@ exports.install = async () => {
 
 exports.launch = async () => {
   const binary = binaryPath()
+  // It is a windowed program on Windows, and VS Code doesn't see those exit in
+  // a terminal.
+  if (process.platform === 'win32') {
+    return execFile(binary, [], { cwd: path.dirname(binary), maxBuffer: Infinity })
+  }
   return terminal.run(binary, [], {
     name: 'SplashEdit NG',
     cwd: path.dirname(binary)

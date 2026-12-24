@@ -249,7 +249,7 @@ async function installToolchain() {
         } else {
           await terminal.run('/bin/bash', [
             '-c',
-            '$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)'
+            '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
           ])
           requiresReboot = true
           vscode.window.showInformationMessage(
@@ -315,7 +315,7 @@ async function installGDB() {
         } else {
           await terminal.run('/bin/bash', [
             '-c',
-            '$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)'
+            '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
           ])
           requiresReboot = true
           vscode.window.showInformationMessage(
@@ -467,7 +467,8 @@ async function installCMake() {
         asset.browser_download_url.split('/').pop()
       )
       await downloader.downloadFile(asset.browser_download_url, filename)
-      await terminal.run('msiexec', ['/i', filename])
+      // Not in a terminal: VS Code doesn't see a windowed program exit there.
+      await execFile('msiexec', ['/i', filename])
       requiresReboot = true
       break
     case 'linux':
@@ -500,7 +501,7 @@ async function installCMake() {
         } else {
           await terminal.run('/bin/bash', [
             '-c',
-            '$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)'
+            '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
           ])
           requiresReboot = true
           vscode.window.showInformationMessage(
@@ -645,7 +646,10 @@ async function findPython() {
         hasUWPPython = false
       }
       for (const command of ['python3', 'python', 'py']) {
-        const matches = await which(command, { all: true })
+        // Without nothrow, a missing python3 (python.org's installer has none)
+        // ends the search before python and py are tried.
+        const matches =
+          (await which(command, { all: true, nothrow: true })) || []
         for (const fullPath of matches) {
           const stats = await fs.stat(fullPath)
           if (!stats.size && !hasUWPPython) {
@@ -917,7 +921,10 @@ exports.install = async (toInstall, force) => {
       }
     } else if (tools[tool].type === 'extension') {
       const extensionId = tools[tool].id
-      await vscode.commands.executeCommand('extension.open', extensionId)
+      await vscode.commands.executeCommand(
+        'workbench.extensions.installExtension',
+        extensionId
+      )
     } else if (tools[tool].type === 'archive') {
       await downloader.downloadFile(
         tools[tool].url,

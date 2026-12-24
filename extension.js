@@ -391,6 +391,8 @@ async function trackWalkthrough (context) {
       'workbench.action.openWalkthrough',
       context.extension.id + '#psxDev'
     )
+    // Ticks "Install the tools", which was done in another window.
+    await tools.refreshAll()
   }
   if (isProject) done('projectOpened')
 }

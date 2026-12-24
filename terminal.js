@@ -5,7 +5,8 @@ const which = require('which')
 
 exports.run = async function (binary, args, options) {
   if (process.platform === 'win32' && Array.isArray(args)) {
-    args = args.join(' ')
+    // The storage path holds the user's name, which may have a space.
+    args = args.map((arg) => (/\s/.test(arg) ? `"${arg}"` : arg)).join(' ')
   }
 
   if (options === undefined) options = {}
