@@ -95,7 +95,7 @@
           {
             "id": "change",
             "title": "Change a colour",
-            "description": "Open main.cpp, find `c_bg`, change the numbers, save. Stop the debugger, then build and press F5 again.",
+            "description": "Open main.cpp, find **c_bg**, change the numbers, save. Stop the debugger, then build and press F5 again.",
             "media": {
               "markdown": "walkthrough/change.md"
             },
