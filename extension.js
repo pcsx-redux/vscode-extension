@@ -228,7 +228,7 @@ class PSXDevPanel {
       </head>
       <body>
         <vscode-button id="refresh">Refresh</vscode-button>
-        <vscode-panels>
+        <vscode-panels id="main-panels">
           <vscode-panel-tab id="welcome-tab">WELCOME</vscode-panel-tab>
           <vscode-panel-tab id="templates-tab">TEMPLATES</vscode-panel-tab>
           <vscode-panel-tab id="tools-tab">TOOLS</vscode-panel-tab>
@@ -245,6 +245,8 @@ class PSXDevPanel {
                 <li><vscode-link href="https://tools.psx.dev" target="_blank">tools.psx.dev</vscode-link>: tools that run in your browser, for preparing and inspecting game data.</li>
                 <li><vscode-link href="https://psx.dev/" target="_blank">PSX.Dev</vscode-link> and the <vscode-link href="https://discord.gg/QByKPpH" target="_blank">Discord server</vscode-link>: for everything else, and anyone with a question.</li>
               </ul>
+              <h2>Not sure where to start?</h2>
+              <div id="pick"></div>
               <hr/>
               <p>Using this extension, you can install and maintain the necessary tools to develop PS1 software, and create projects based on templates. Click on the tabs above to get started. </p>
               <p>You can always use the commands in the Command Palette (Ctrl+Shift+P) to access this panel again. Search for the <b>PSX.Dev: Show panel</b> command.</p>
