@@ -375,7 +375,9 @@ async function trackWalkthrough (context) {
     folder !== undefined &&
     fs.existsSync(path.join(folder, 'third_party', 'nugget'))
   context.subscriptions.push(
-    vscode.debug.onDidStartDebugSession(() => done('debugStarted')),
+    vscode.debug.onDidStartDebugSession((session) => {
+      if (isProject && session.type === 'cppdbg') done('debugStarted')
+    }),
     vscode.workspace.onDidSaveTextDocument((document) => {
       if (isProject && /\.(c|cpp)$/.test(document.fileName)) done('sourceSaved')
     })
