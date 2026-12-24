@@ -423,6 +423,19 @@ function getNonce () {
   return text
 }
 
+// VS Code opens a new project in Restricted Mode. The extension runs there, for
+// the walkthrough, but nothing may run on the project's files before the user
+// trusts it.
+function requireTrust () {
+  if (vscode.workspace.isTrusted) return true
+  vscode.window
+    .showWarningMessage('This needs a trusted folder.', 'Manage trust')
+    .then((choice) => {
+      if (choice) vscode.commands.executeCommand('workbench.trust.manage')
+    })
+  return false
+}
+
 function launchRedux () {
   tools
     .maybeInstall('redux')
@@ -454,6 +467,7 @@ function restorePsyq () {
 }
 
 function restorePythonEnv () {
+  if (!requireTrust()) return
   if (vscode.workspace.workspaceFolders) {
     templates
       .createPythonEnv({
@@ -487,6 +501,7 @@ function showReduxSettings () {
 }
 
 function updateModules () {
+  if (!requireTrust()) return
   if (vscode.workspace.workspaceFolders) {
     tools
       .maybeInstall('git')

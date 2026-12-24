@@ -11,6 +11,16 @@
     "workspace",
     "ui"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "The panel and the walkthrough work. Building, debugging and running tools in the project ask for trust first.",
+      "restrictedConfigurations": [
+        "psxDev.xmakePath",
+        "psxDev.toolchainPath"
+      ]
+    }
+  },
   "publisher": "grumpycoders",
   "license": "MIT",
   "repository": {
