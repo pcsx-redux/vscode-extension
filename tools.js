@@ -6,6 +6,7 @@ const execFileAsync = require('node:child_process').execFile
 const execFile = util.promisify(execFileAsync)
 const terminal = require('./terminal.js')
 const pcsxRedux = require('./pcsx-redux.js')
+const splashEdit = require('./splashedit.js')
 const fs = require('fs-extra')
 const which = require('which')
 const downloader = require('./downloader.js')
@@ -248,7 +249,7 @@ async function installToolchain() {
         } else {
           await terminal.run('/bin/bash', [
             '-c',
-            '$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)'
+            '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
           ])
           requiresReboot = true
           vscode.window.showInformationMessage(
@@ -314,7 +315,7 @@ async function installGDB() {
         } else {
           await terminal.run('/bin/bash', [
             '-c',
-            '$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)'
+            '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
           ])
           requiresReboot = true
           vscode.window.showInformationMessage(
@@ -466,7 +467,8 @@ async function installCMake() {
         asset.browser_download_url.split('/').pop()
       )
       await downloader.downloadFile(asset.browser_download_url, filename)
-      await terminal.run('msiexec', ['/i', filename])
+      // Not in a terminal: VS Code doesn't see a windowed program exit there.
+      await execFile('msiexec', ['/i', filename])
       requiresReboot = true
       break
     case 'linux':
@@ -499,7 +501,7 @@ async function installCMake() {
         } else {
           await terminal.run('/bin/bash', [
             '-c',
-            '$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)'
+            '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
           ])
           requiresReboot = true
           vscode.window.showInformationMessage(
@@ -644,7 +646,10 @@ async function findPython() {
         hasUWPPython = false
       }
       for (const command of ['python3', 'python', 'py']) {
-        const matches = await which(command, { all: true })
+        // Without nothrow, a missing python3 (python.org's installer has none)
+        // ends the search before python and py are tried.
+        const matches =
+          (await which(command, { all: true, nothrow: true })) || []
         for (const fullPath of matches) {
           const stats = await fs.stat(fullPath)
           if (!stats.size && !hasUWPPython) {
@@ -823,6 +828,18 @@ const tools = {
     launch: pcsxRedux.launch,
     install: pcsxRedux.install,
     check: pcsxRedux.check
+  },
+  splashedit: {
+    type: 'archive',
+    name: 'SplashEdit NG',
+    description:
+      'A scene editor for making PlayStation 1 games without setting up a compiler: build a scene, script it in Lua, press Play. There is only a nightly build so far.',
+    homepage: 'https://github.com/psxsplash/splashedit-ng',
+    nightly: true,
+    launchable: true,
+    launch: splashEdit.launch,
+    install: splashEdit.install,
+    check: splashEdit.check
   }
 }
 
@@ -849,6 +866,12 @@ exports.refreshAll = async () => {
       tool.installed = await checkLocalFile(tool.filename)
     }
   }
+  // Completes the walkthrough's "install the tools" step: what the PSYQo cube
+  // needs to be created, built and run.
+  const needed = ['git', 'make', 'toolchain', 'gdb', 'debugger', 'redux', 'clangd']
+  if (needed.every((name) => tools[name].installed)) {
+    vscode.commands.executeCommand('setContext', 'psxDev.toolsReady', true)
+  }
   return tools
 }
 
@@ -856,6 +879,7 @@ exports.list = tools
 
 exports.setGlobalStorageUri = (uri) => {
   globalStorageUri = uri
+  splashEdit.setGlobalStorageUri(uri)
 }
 
 // Called once at activation with the extension's environment variable collection,
@@ -887,24 +911,35 @@ exports.install = async (toInstall, force) => {
   if (requiresReboot) {
     return true
   }
+  // One tool that fails, or has no build for this system, doesn't stop the others.
+  let failure
   for (const tool of toInstall) {
     if (!force && (await checkInstalled(tool))) continue
-    if (tools[tool].install) {
-      if (typeof tools[tool].install === 'string') {
-        vscode.env.openExternal(vscode.Uri.parse(tools[tool].install))
-      } else {
-        await tools[tool].install(force)
+    try {
+      if (tools[tool].install) {
+        if (typeof tools[tool].install === 'string') {
+          vscode.env.openExternal(vscode.Uri.parse(tools[tool].install))
+        } else {
+          await tools[tool].install(force)
+        }
+      } else if (tools[tool].type === 'extension') {
+        const extensionId = tools[tool].id
+        await vscode.commands.executeCommand(
+          'workbench.extensions.installExtension',
+          extensionId
+        )
+      } else if (tools[tool].type === 'archive') {
+        await downloader.downloadFile(
+          tools[tool].url,
+          vscode.Uri.joinPath(globalStorageUri, tools[tool].filename).fsPath
+        )
       }
-    } else if (tools[tool].type === 'extension') {
-      const extensionId = tools[tool].id
-      await vscode.commands.executeCommand('extension.open', extensionId)
-    } else if (tools[tool].type === 'archive') {
-      await downloader.downloadFile(
-        tools[tool].url,
-        vscode.Uri.joinPath(globalStorageUri, tools[tool].filename).fsPath
-      )
+    } catch (error) {
+      // A terminal that exits nonzero rejects with no value at all.
+      failure = failure || error || new Error('Installing ' + tool + ' failed.')
     }
   }
+  if (failure) throw failure
   return requiresReboot
 }
 

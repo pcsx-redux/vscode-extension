@@ -1,0 +1,110 @@
+# Changelog
+
+- 0.7.0
+  - A "Make your first program" button and a "New here?" list at the top of the panel: the book, SplashEdit NG, the hardware reference, the PSYQo guide, tools.psx.dev and Discord. The rest of the welcome text is shorter.
+  - The walkthrough goes from nothing to a cube that you changed yourself.
+  - SplashEdit NG, the scene editor, can be downloaded and started from the TOOLS tab (nightly builds).
+  - clangd works in every new project, and is now the IntelliSense engine there; cpptools still runs the debugger.
+  - Fixed on Windows: Python from python.org was not found, installing CMake never finished, and PCSX-Redux did not start from a path with spaces.
+  - The panel and the walkthrough work in a new project before you trust its folder. VS Code no longer asks when it opens one, and turned the extension off there.
+  - "Install recommended tools" installs the VS Code extensions, and one tool that fails no longer stops the others.
+  - Fixed: the macOS Homebrew installer command.
+  - Fixed: the Empty (Nugget) and the three xmake templates build again, and the CMake templates configure again.
+  - New readme; this changelog moved to CHANGELOG.md.
+- 0.6.8
+  - Fixed dead links: the "Examples" button of the Nugget and PSYQo templates, and the panel's installation instructions.
+  - Linux without brew: the toolchain build downloads `spawn-compiler.sh` from its new home in pcsx-redux/nugget, instead of failing with a 404.
+- 0.6.7
+  - Psy-Q templates: the include-what-you-use headers come from pcsx-redux/psyq_include_what_you_use, whose prototypes for FntPrint and the few other functions that broke now work under C23, so the cube builds with the compiler's default standard again.
+- 0.6.6
+  - Psy-Q Cube template: the include-what-you-use headers are cloned from eliasdaler/psyq_include_what_you_use, as the repository it used is no longer public, and the cube builds as gnu17 so that C23 compilers accept the headers.
+- 0.6.5
+  - Linux: GDB is found by asking it to debug MIPS, so Arch's plain `gdb`, which supports every architecture, now counts. Launch configurations calling `gdb-multiarch` use it instead when gdb-multiarch is absent, and the panel installs it with pacman.
+  - Linux without brew: the MIPS toolchain is built from source with pcsx-redux's `spawn-compiler.sh` into the extension's storage and put on PATH through `psxDev.toolchainPath`. The AUR packages it used to install are gone.
+  - The PSYQo cube templates double-buffer their quad fragments.
+- 0.6.4
+  - Changelog entries for 0.6.2 and 0.6.3.
+- 0.6.3
+  - New extension icon.
+- 0.6.2
+  - The extension activates again on VS Code versions whose Node cannot `require()` ES modules (1.82 among them). It failed with `ERR_REQUIRE_ESM`, and every PSX.Dev command reported "not found". The GitHub release lookups now go through axios, and `@octokit/rest` is gone.
+- 0.6.1
+  - Windows: the MIPS toolchain, GDB and make are unpacked into the extension's storage and put on PATH for VS Code's terminals and tasks through the new `psxDev.toolchainPath` setting. No reboot and no `mips.ps1` bootstrap.
+  - The Psy-Q libraries are rebuilt with the current converter and downloaded from pcsx-redux/psyq-converted. This fixes `rcos` and other table lookups, and adds the libgte functions the old archive was missing. Existing projects pick them up with "Restore Psy-Q".
+- 0.6.0
+  - Added xmake-based templates for bare metal and PSYQo.
+  - Settings directory is now passed to the emulator explicitly instead of relying on its working directory.
+  - Added support for linux arm64.
+  - Dropped the mipsel-linux-gnu toolchain.
+  - Bumping gcc to 16.2
+- 0.5.1
+  - Trying a different method to install the mips tool on Powershell.
+- 0.5.0
+  - Switching from the webfreak debugger to the official Microsoft debugger for VSCode.
+  - Added natvis support for psyqo and eastl.
+- 0.4.1
+  - Bumping gcc to 16.1.0
+  - Bumping binutils to 2.46.1
+  - Bumping gdb to 17.2
+- 0.4.0
+  - Fixed installation issues with MacOS Sequoia.
+  - Bumping gcc to 15.2.0
+  - Bumping binutils to 2.45
+  - Fixed installation issues with the Windows MIPS toolchain when PowerShell is the default shell.
+  - Fixed Python detection and virtual environment setup on Windows.
+  - Fixed CMake installation on Windows.
+- 0.3.10
+  - Fixed the empty-cmake and cmake-cube bare-metal templates to build against the latest ps1-bare-metal.
+- 0.3.9
+  - Fixed cube psyqo template's null pointer exception.
+  - Improved MacOS mips toolchain installation process.
+- 0.3.8
+  - Added automatic setup of Python virtual environments in order to reflect the changes in ps1-bare-metal.
+  - Fixed compile_flags.txt in template file.
+  - Added psyqo cube example.
+  - Added download support for Darwin ARM64 (M1/M2/etc) for PCSX-Redux.
+- 0.3.7
+  - Bumping gcc to 14.2.0
+  - Bumping binutils to 2.43
+- 0.3.6
+  - Bumping gcc to 14.1.0.
+- 0.3.5
+  - Bumping binutils to 2.42
+  - Changing the way the PCSX-Redux dependency is installed, from AppCenter to AppDistrib.
+- 0.3.4
+  - Added CMake bare-metal templates.
+  - Added support for detecting and installing CMake and Python.
+  - Added the CMake Tools and MIPS Assembly extensions.
+- 0.3.3
+  - Adding Net Yaroze template.
+  - Refactored the template panel page a bit.
+- 0.3.2
+  - Fixing PSYQo's template.
+- 0.3.1
+  - Fixing EASTL paths in PSYQo template for Unix-like systems.
+- 0.3.0
+  - Overhauled template system.
+- 0.2.8
+  - Adding main page button to update submodules.
+  - Creating categories for templates.
+- 0.2.7
+  - Adding c_cpp_properties.json to the templates.
+  - Bumping Windows mips toolchain to 13.2.0.
+- 0.2.6
+  - Bumping gcc to 13.2.0.
+  - Bumping binutils to 2.41
+  - Bumping gdb to 13.2.0
+  - Preventing creating projects with spaces in the path.
+- 0.2.5
+  - Bumping gcc to 13.1.0.
+- 0.2.4
+  - Fixing MacOS installation of GDB and PCSX-Redux.
+  - Fixing templates, trying to call gdb.exe instead of gdb-multiarch.exe on Windows.
+- 0.2.3
+  - Fixing MacOS installation of GNU Make trying to install gdb-multiarch instead.
+- 0.2.2
+  - Added commands `Restore Psy-Q`, `Show PCSX-Redux Settings`, and `Update Modules`.
+  - Added support for clangd in the templates.
+  - Small fix to PSYQo template.
+- 0.2.1
+  - Initial public release

@@ -1,3 +1,6 @@
--m32
+-march=mips1
+-mabi=32
+-ffreestanding
+-fno-builtin
 -I.
 -Ithird_party/nugget

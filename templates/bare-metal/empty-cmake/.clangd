@@ -1,9 +1,22 @@
-# As clang/clangd's MIPS-I support is still experimental, some minor changes to
-# the GCC arguments it picks up from CMake are required in order to prevent it
-# from erroring out. Additionally, specifying the target architecture manually
-# fixes some edge cases (such as CMake emitting 8.3 format paths on Windows and
-# breaking clangd's target autodetection).
+# Once configured, clangd reads the flags from build/compile_commands.json; until
+# then it falls back to compile_flags.txt. Either way it needs the cross compiler
+# named here to pick the target, which also fixes cases such as CMake emitting
+# 8.3 format paths on Windows, and to read its system headers, which clangd only
+# does when started with --query-driver (see .vscode/settings.json). As
+# clang/clangd's MIPS-I support is still experimental, some of the GCC arguments
+# have to be adjusted too.
 
 CompileFlags:
-  Add:    [ --target=mipsel-none-elf, -march=mips1 ]
-  Remove: [ -march, -mno-llsc, -mdivide-breaks ]
+  Add:    [ -march=mips1 ]
+  Remove: [ -march=*, -mno-llsc, -mdivide-breaks ]
+---
+If:
+  PathMatch: .*\.(cc|cpp|hh|hpp)
+CompileFlags:
+  Add: [-std=c++20]
+  Compiler: mipsel-none-elf-g++
+---
+If:
+  PathMatch: .*\.[ch]
+CompileFlags:
+  Compiler: mipsel-none-elf-gcc

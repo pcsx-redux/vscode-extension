@@ -1,0 +1,6 @@
+-march=mips1
+-mabi=32
+-ffreestanding
+-fno-builtin
+-Ips1-bare-metal/src
+-Ips1-bare-metal/src/libc
