@@ -626,24 +626,26 @@ async function findPython() {
        * popping up and prompting the user to install Python.
        *
        * A kludge is thus needed here in order to prevent this from happening.
-       * We'll first check for any UWP Python installations, then search PATH
-       * manually and skip the fake binaries if none was found. This ensures
-       * both UWP and non-UWP installs will be detected somewhat reliably.
+       * We run the non-empty executables found in PATH first, and only try the
+       * empty ones if Windows lists a UWP Python package. This ensures both UWP
+       * and non-UWP installs will be detected somewhat reliably.
        *
        * IMPORTANT: this assumes that the project's build system will also be
        * able to detect and ignore the fake executables (rather than e.g.
        * blindly executing 'python'). This is currently the case for the
        * CMake-based templates.
        */
-      let hasUWPPython
-      try {
-        const result = await execFile('powershell', [
-          '-c',
-          'Get-AppxPackage -Name PythonSoftwareFoundation.Python.*'
-        ])
-        hasUWPPython = (result.stdout.trim() !== '')
-      } catch (error) {
-        hasUWPPython = false
+      // Real executables first, the empty Store aliases only if none of them
+      // runs: asking PowerShell about Store packages takes seconds.
+      const aliases = []
+      const runs = async (fullPath) => {
+        try {
+          // Fails on a Python 2, which also answers to --version.
+          await execFile(fullPath, ['-c', 'import venv'])
+          return true
+        } catch (error) {
+          return false
+        }
       }
       for (const command of ['python3', 'python', 'py']) {
         // Without nothrow, a missing python3 (python.org's installer has none)
@@ -652,16 +654,22 @@ async function findPython() {
           (await which(command, { all: true, nothrow: true })) || []
         for (const fullPath of matches) {
           const stats = await fs.stat(fullPath)
-          if (!stats.size && !hasUWPPython) {
-            continue
-          }
-          try {
-            await execFile(fullPath, ['--version'])
-          } catch (error) {
-            continue
-          }
-          return fullPath
+          if (!stats.size) aliases.push(fullPath)
+          else if (await runs(fullPath)) return fullPath
         }
+      }
+      if (!aliases.length) return null
+      try {
+        const result = await execFile('powershell', [
+          '-c',
+          'Get-AppxPackage -Name PythonSoftwareFoundation.Python.*'
+        ])
+        if (result.stdout.trim() === '') return null
+      } catch (error) {
+        return null
+      }
+      for (const fullPath of aliases) {
+        if (await runs(fullPath)) return fullPath
       }
       return null
     default:

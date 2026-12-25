@@ -1,5 +1,6 @@
 'use strict'
 
+const os = require('node:os')
 const path = require('node:path')
 const fs = require('fs-extra')
 const Mustache = require('mustache')
@@ -7,6 +8,7 @@ const { simpleGit } = require('simple-git')
 const tools = require('./tools.js')
 const terminal = require('./terminal.js')
 const progressNotification = require('./progressnotification.js')
+const book = require('./book.js')
 
 let extensionUri
 
@@ -683,6 +685,55 @@ const netyarozeTemplate = combine(psyqTemplate, {
     }
   ]
 })
+
+// A book example keeps the place it has in ps1dev/learn, under examples/, so
+// its Makefile builds unchanged. The Makefile at the root only forwards to it,
+// which keeps the tasks and commands of the other templates working.
+function bookTemplate(example) {
+  const dir = 'examples/' + example.name
+  const elf = dir + '/' + example.name + '.elf'
+  // A copy to edit, as combine() cannot replace a value, only add to a list.
+  const template = structuredClone(baseNuggetTemplate)
+  const file = (name) => template.files.find((file) => file.name === name)
+  const debug = file('.vscode/launch.json').content.configurations[0]
+  debug.program = '${workspaceFolder}/' + elf
+  debug.postRemoteConnectCommands = [
+    { text: 'monitor reset shellhalt' },
+    { text: 'load ./' + elf }
+  ]
+  if (example.disc) {
+    file('.gitignore').content.push(
+      '*.bin',
+      '*.cue',
+      '*.raw',
+      'level.dat',
+      'level-sum.hh'
+    )
+  }
+  template.files.push({
+    name: 'Makefile',
+    type: 'textarray',
+    content: [
+      '# python.org\'s installer for Windows has no python3, and by default it',
+      '# only puts the py launcher in PATH.',
+      'ifeq ($(OS),Windows_NT)',
+      'PYTHON ?= $(if $(filter 1,$(shell python3 -c "print(1)")),python3,$(if $(filter 1,$(shell python -c "print(1)")),python,py))',
+      'export PYTHON',
+      'endif',
+      '',
+      'all:',
+      '\t$(MAKE) -C ' + dir + ' all',
+      '',
+      'clean:',
+      '\t$(MAKE) -C ' + dir + ' clean',
+      '',
+      '.PHONY: all clean',
+      ''
+    ]
+  })
+  template.modules[0].commit = book.learn.nugget
+  return template
+}
 /* eslint-enable no-template-curly-in-string */
 
 async function createGitRepository(fullPath, template, progressReporter) {
@@ -714,7 +765,7 @@ async function createGitRepository(fullPath, template, progressReporter) {
         await git.add(module.name)
       }
     }
-    git.submoduleUpdate({ '--init': null, '--recursive': null })
+    await git.submoduleUpdate({ '--init': null, '--recursive': null })
   }
 
   return git
@@ -774,6 +825,45 @@ async function copyTemplateDirectory(git, fullPath, name, templates, data) {
   }
 }
 
+// The create() of a template: its repository and generated files, then the
+// files under templates/common and templates/<directory>, then what is left.
+function fromTemplate(template, directory, finish) {
+  return async function (fullPath, name, progressReporter, tools) {
+    const git = await createGitRepository(fullPath, template, progressReporter)
+    await copyTemplateDirectory(
+      git,
+      fullPath,
+      name,
+      [
+        path.join(extensionUri.fsPath, 'templates', 'common'),
+        path.join(extensionUri.fsPath, 'templates', ...directory.split('/'))
+      ],
+      {
+        projectName: name,
+        isCMake: template === bareMetalCMakeTemplate
+      }
+    )
+    if (finish) await finish(fullPath, progressReporter, tools)
+  }
+}
+
+async function setUpPythonEnv(fullPath, progressReporter) {
+  progressReporter.report({ message: 'Setting up Python environment...' })
+  await createPythonEnv(
+    fullPath,
+    'env',
+    [],
+    [path.join(fullPath, 'ps1-bare-metal', 'tools', 'requirements.txt')]
+  )
+}
+
+function unpackPsyqInto(message) {
+  return async function (fullPath, progressReporter, tools) {
+    progressReporter.report({ message })
+    await tools.psyq.unpack(path.join(fullPath, 'third_party', 'psyq'))
+  }
+}
+
 const templates = {
   nugget_empty: {
     name: 'Empty (Nugget)',
@@ -784,28 +874,7 @@ const templates = {
     examples: 'https://github.com/pcsx-redux/nugget/tree/main/examples',
     requiredTools: ['git', 'make', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        baseNuggetTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(
-            extensionUri.fsPath,
-            'templates',
-            'bare-metal',
-            'empty-nugget'
-          )
-        ],
-        { projectName: name, isCMake: false }
-      )
-    }
+    create: fromTemplate(baseNuggetTemplate, 'bare-metal/empty-nugget')
   },
   cmake_empty: {
     name: 'Empty (CMake)',
@@ -823,42 +892,7 @@ const templates = {
       'toolchain'
     ],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        bareMetalCMakeTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(
-            extensionUri.fsPath,
-            'templates',
-            'bare-metal',
-            'empty-cmake'
-          )
-        ],
-        { projectName: name, isCMake: true }
-      )
-      progressReporter.report({ message: 'Setting up Python environment...' })
-      await createPythonEnv(
-        fullPath,
-        'env',
-        [],
-        [
-          path.join(
-            fullPath,
-            'ps1-bare-metal',
-            'tools',
-            'requirements.txt'
-          )
-        ]
-      )
-    }
+    create: fromTemplate(bareMetalCMakeTemplate, 'bare-metal/empty-cmake', setUpPythonEnv)
   },
   cmake_cube: {
     name: 'Cube (CMake)',
@@ -876,42 +910,7 @@ const templates = {
       'toolchain'
     ],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        bareMetalCMakeTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(
-            extensionUri.fsPath,
-            'templates',
-            'bare-metal',
-            'cmake-cube'
-          )
-        ],
-        { projectName: name, isCMake: true }
-      )
-      progressReporter.report({ message: 'Setting up Python environment...' })
-      await createPythonEnv(
-        fullPath,
-        'env',
-        [],
-        [
-          path.join(
-            fullPath,
-            'ps1-bare-metal',
-            'tools',
-            'requirements.txt'
-          )
-        ]
-      )
-    }
+    create: fromTemplate(bareMetalCMakeTemplate, 'bare-metal/cmake-cube', setUpPythonEnv)
   },
   xmake_empty: {
     name: 'Empty (xmake)',
@@ -922,28 +921,7 @@ const templates = {
     examples: 'https://github.com/pcsx-redux/nugget/tree/main/examples',
     requiredTools: ['git', 'xmake', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        baseXMakeTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(
-            extensionUri.fsPath,
-            'templates',
-            'bare-metal',
-            'empty-xmake'
-          )
-        ],
-        { projectName: name, isCMake: false }
-      )
-    }
+    create: fromTemplate(baseXMakeTemplate, 'bare-metal/empty-xmake')
   },
   psyq_cube: {
     name: 'Psy-Q Cube',
@@ -953,25 +931,7 @@ const templates = {
     examples: 'https://github.com/ABelliqueux/nolibgs_hello_worlds',
     requiredTools: ['git', 'make', 'toolchain', 'psyq'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter, tools) {
-      const git = await createGitRepository(
-        fullPath,
-        psyqTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(extensionUri.fsPath, 'templates', 'psyq', 'cube')
-        ],
-        { projectName: name, isCMake: false }
-      )
-      progressReporter.report({ message: 'Unpacking psyq...' })
-      await tools.psyq.unpack(path.join(fullPath, 'third_party', 'psyq'))
-    }
+    create: fromTemplate(psyqTemplate, 'psyq/cube', unpackPsyqInto('Unpacking psyq...'))
   },
   psyqo_hello: {
     name: 'PSYQo Hello World',
@@ -982,23 +942,7 @@ const templates = {
       'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'make', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        psyqoTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(extensionUri.fsPath, 'templates', 'psyqo', 'hello')
-        ],
-        { projectName: name, isCMake: false }
-      )
-    }
+    create: fromTemplate(psyqoTemplate, 'psyqo/hello')
   },
   psyqo_cube: {
     name: 'PSYQo Cube',
@@ -1009,23 +953,7 @@ const templates = {
       'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'make', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        psyqoTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(extensionUri.fsPath, 'templates', 'psyqo', 'cube')
-        ],
-        { projectName: name, isCMake: false }
-      )
-    }
+    create: fromTemplate(psyqoTemplate, 'psyqo/cube')
   },
   psyqo_hello_xmake: {
     name: 'PSYQo Hello World (xmake)',
@@ -1037,23 +965,7 @@ const templates = {
       'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'xmake', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        psyqoXMakeTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(extensionUri.fsPath, 'templates', 'psyqo', 'hello-xmake')
-        ],
-        { projectName: name, isCMake: false }
-      )
-    }
+    create: fromTemplate(psyqoXMakeTemplate, 'psyqo/hello-xmake')
   },
   psyqo_cube_xmake: {
     name: 'PSYQo Cube (xmake)',
@@ -1065,23 +977,7 @@ const templates = {
       'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
     requiredTools: ['git', 'xmake', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter) {
-      const git = await createGitRepository(
-        fullPath,
-        psyqoXMakeTemplate,
-        progressReporter
-      )
-      await copyTemplateDirectory(
-        git,
-        fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(extensionUri.fsPath, 'templates', 'psyqo', 'cube-xmake')
-        ],
-        { projectName: name, isCMake: false }
-      )
-    }
+    create: fromTemplate(psyqoXMakeTemplate, 'psyqo/cube-xmake')
   },
   psyq_netyaroze: {
     name: 'Net Yaroze Sprite',
@@ -1092,30 +988,102 @@ const templates = {
     examples: 'https://github.com/gwald/netyaroze_demo',
     requiredTools: ['git', 'make', 'toolchain', 'psyq'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
-    create: async function (fullPath, name, progressReporter, tools) {
+    create: fromTemplate(netyarozeTemplate, 'psyq/net-yaroze', unpackPsyqInto('Unpacking Net Yaroze...'))
+  }
+}
+
+// The files of one example, cut out of a clone of ps1dev/learn.
+async function copyBookExample(git, fullPath, example) {
+  const clone = await fs.mkdtemp(path.join(os.tmpdir(), 'psxdev-learn-'))
+  try {
+    await simpleGit().clone(book.learn.url, clone)
+    await simpleGit(clone).checkout(book.learn.commit)
+    const files = [
+      'examples/book.mk',
+      'examples/' + example.name,
+      'ci/ci.hh',
+      'ci/vram.hh'
+    ]
+    if (example.disc) files.push('tools/make-disc.py')
+    for (const file of files) {
+      await fs.copy(path.join(clone, file), path.join(fullPath, file))
+      await git.add(file)
+    }
+  } finally {
+    await fs.remove(clone)
+  }
+}
+
+// clangd reads the flags of the PSYQo templates, plus the example's two
+// include directories.
+async function writeBookClangdFiles(git, fullPath, example) {
+  const psyqo = path.join(extensionUri.fsPath, 'templates', 'psyqo', 'cube')
+  await fs.copy(
+    path.join(psyqo, '.clangd'),
+    path.join(fullPath, '.clangd')
+  )
+  const flags = await fs.readFile(
+    path.join(psyqo, 'compile_flags.txt'),
+    'utf8'
+  )
+  await fs.writeFile(
+    path.join(fullPath, 'compile_flags.txt'),
+    // voices encodes its samples at compile time, past clang's default limit.
+    flags.trimEnd() +
+      '\n-Ici\n-Iexamples/' + example.name +
+      '\n-fconstexpr-steps=10000000\n'
+  )
+  await git.add(['.clangd', 'compile_flags.txt'])
+}
+
+for (const example of book.examples) {
+  const { number, name, chapter } = example
+  const requiredTools = ['git', 'make', 'toolchain']
+  if (example.disc) requiredTools.push('python')
+  templates['book_' + name] = {
+    name: number + '. ' + chapter.title + ': ' + name,
+    category: 'The book',
+    description: example.description,
+    url: 'https://learn.consoledev.net/' + chapter.page + '/',
+    examples:
+      'https://github.com/ps1dev/learn/tree/main/examples/' + name,
+    requiredTools,
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
+    create: async function (fullPath, projectName, progressReporter) {
       const git = await createGitRepository(
         fullPath,
-        netyarozeTemplate,
+        bookTemplate(example),
         progressReporter
       )
+      progressReporter.report({ message: 'Fetching the example...' })
+      await copyBookExample(git, fullPath, example)
+      await writeBookClangdFiles(git, fullPath, example)
       await copyTemplateDirectory(
         git,
         fullPath,
-        name,
-        [
-          path.join(extensionUri.fsPath, 'templates', 'common'),
-          path.join(extensionUri.fsPath, 'templates', 'psyq', 'net-yaroze')
-        ],
-        { projectName: name, isCMake: false }
+        projectName,
+        [path.join(extensionUri.fsPath, 'templates', 'common')],
+        {
+          projectName,
+          isCMake: false,
+          book: {
+            url: 'https://learn.consoledev.net/' + chapter.page + '/',
+            number,
+            example: name,
+            disc: example.disc
+          }
+        }
       )
-      progressReporter.report({ message: 'Unpacking Net Yaroze...' })
-      await tools.psyq.unpack(path.join(fullPath, 'third_party', 'psyq'))
     }
   }
 }
 
 exports.list = templates
 exports.categories = {
+  'The book': {
+    description:
+      'The examples of "Learning the PlayStation" (learn.consoledev.net), in the order of its chapters. Documentation opens the chapter that walks through the example. Each project is fetched from ps1dev/learn when you create it.'
+  },
   'Bare metal': {
     description:
       'Bare metal projects. These examples are using little to no external dependencies to work.'
@@ -1143,11 +1111,16 @@ exports.createProjectFromTemplate = async function (tools, options) {
       'The project name contains invalid characters. Please use only letters, numbers, dashes and underscores.'
     )
   }
-  if (await fs.exists(fullPath)) {
-    throw new Error('The project directory already exists.')
-  }
   if (fullPath.includes(' ')) {
     throw new Error('The project path cannot contain spaces.')
+  }
+  // Making the directory here says it is this call's to remove if it fails.
+  await fs.mkdirp(options.path)
+  try {
+    await fs.mkdir(fullPath)
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+    throw new Error('The project directory already exists.')
   }
   let resolver
   let rejecter
@@ -1166,8 +1139,10 @@ exports.createProjectFromTemplate = async function (tools, options) {
       progressResolver()
       resolver(fullPath)
     })
-    .catch((err) => {
+    .catch(async (err) => {
       progressResolver()
+      // A half project would only stand in the way of the next try.
+      await fs.remove(fullPath).catch(() => {})
       rejecter(err)
     })
   return ret

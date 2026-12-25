@@ -1,5 +1,9 @@
 # Changelog
 
+- 0.8.0
+  - A "The book" template category: the 26 examples of Learning the PlayStation (learn.consoledev.net) as projects, in the order of its chapters. Each is fetched from ps1dev/learn when you create it.
+  - Two questions on the WELCOME tab (what you can already do, what you want to do) say which template to start from and what to read.
+  - Faster tool list on Windows: PowerShell is only asked about Store Pythons when no other Python runs.
 - 0.7.0
   - A "Make your first program" button and a "New here?" list at the top of the panel: the book, SplashEdit NG, the hardware reference, the PSYQo guide, tools.psx.dev and Discord. The rest of the welcome text is shorter.
   - The walkthrough goes from nothing to a cube that you changed yourself.

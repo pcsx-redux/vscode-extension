@@ -6,6 +6,7 @@ import {
   provideVSCodeDesignSystem,
   allComponents
 } from '../node_modules/@vscode/webview-ui-toolkit/dist/toolkit.min.js'
+import { render as renderPicker } from './pick.js'
 ;(function () {
   provideVSCodeDesignSystem().register(allComponents)
   const vscode = acquireVsCodeApi()
@@ -15,6 +16,25 @@ import {
   let requireReboot = false
   let tools = {}
   let templates
+  let templateCategories = []
+
+  // Opens the TEMPLATES tab on the category of one template, and scrolls to it.
+  let pendingTemplate
+  function showTemplate (key) {
+    // The templates may still be on their way.
+    if (!templates) {
+      pendingTemplate = key
+      return
+    }
+    // After a tool that needs a reboot, the tab only says so.
+    document.getElementById('main-panels').activeid = 'templates-tab'
+    const element = document.getElementById('template-' + key)
+    if (!element) return
+    const index = templateCategories.indexOf(templates[key].category)
+    document.getElementById('categories').activeid = 'category-' + index
+    // The tab has to be shown before there is anything to scroll to.
+    window.setTimeout(() => element.scrollIntoView(), 100)
+  }
 
   function checkRequiredTools (templateKey) {
     for (const tool of templates[templateKey].requiredTools) {
@@ -82,10 +102,13 @@ import {
             }
             categories[template.category].push(key)
           }
+          templateCategories = Object.keys(categories)
           const panels = document.createElement('vscode-panels')
+          panels.id = 'categories'
           for (const [category, templateKeys] of Object.entries(categories)) {
             const panelTab = document.createElement('vscode-panel-tab')
             panelTab.textContent = category
+            panelTab.id = 'category-' + templateCategories.indexOf(category)
             panels.appendChild(panelTab)
             templateKeys // Suppress unused variable warning
           }
@@ -103,6 +126,7 @@ import {
               const template = templates[key]
               const templateDiv = document.createElement('div')
               templateDiv.className = 'template'
+              templateDiv.id = 'template-' + key
               const templateName = document.createElement('h2')
               templateName.textContent = template.name
               templateDiv.appendChild(templateName)
@@ -192,6 +216,10 @@ import {
           }
           templatesDiv.appendChild(panels)
           templateView.appendChild(templatesDiv)
+          if (pendingTemplate) {
+            showTemplate(pendingTemplate)
+            pendingTemplate = undefined
+          }
         }
         break
       case 'tools':
@@ -290,6 +318,14 @@ import {
   })
 
   window.addEventListener('load', () => {
+    renderPicker(document.getElementById('pick'), {
+      buttonTag: 'vscode-button',
+      onTemplate: showTemplate,
+      onSplashEdit: () => {
+        document.getElementById('main-panels').activeid = 'tools-tab'
+      },
+      onPage: (url) => vscode.postMessage({ command: 'openUrl', url })
+    })
     vscode.postMessage({ command: 'refreshTools' })
     vscode.postMessage({ command: 'getTemplates' })
     document
