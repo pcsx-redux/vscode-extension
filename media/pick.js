@@ -16,7 +16,8 @@ export const questions = {
   want: {
     text: 'What do you want to do?',
     answers: {
-      game: 'Make a game',
+      game2d: 'Make a simple 2D game',
+      game3d: 'Make a 3D game',
       learn: 'Learn how the machine works',
       port: 'Port something I already have'
     }
@@ -40,6 +41,18 @@ const pages = {
     title: 'the PSYQo guide',
     url: 'https://github.com/pcsx-redux/nugget/tree/main/psyqo#how'
   },
+  sprites: {
+    title: 'the SplashEdit NG page on sprites',
+    url: 'https://psxsplash.github.io/docs/nightly/editor/sprites/'
+  },
+  textures: {
+    title: 'Learning the PlayStation: texture pages and palettes',
+    url: 'https://learn.consoledev.net/textures/'
+  },
+  controllers: {
+    title: 'Learning the PlayStation: controllers',
+    url: 'https://learn.consoledev.net/controllers/'
+  },
   bareMetal: {
     title: 'ps1-bare-metal, a course in plain C',
     url: 'https://github.com/spicyjpeg/ps1-bare-metal'
@@ -51,6 +64,7 @@ const pages = {
 }
 
 const templates = {
+  psyqo_sprite: 'PSYQo 2D Sprite',
   book_tour: '1. The machine: tour, under The book',
   psyqo_cube: 'PSYQo Cube',
   psyqo_hello: 'PSYQo Hello World',
@@ -58,17 +72,27 @@ const templates = {
   nugget_empty: 'Empty (Nugget)'
 }
 
-// [template or null for SplashEdit NG, page, why]
+// [template or null for SplashEdit NG, page, why, a second page if there is one]
 const noCode = [
   null,
   pages.splashedit,
   'It is a scene editor: you build a scene, script what it does and press Play, with no compiler to set up.'
 ]
 
+const noCode2d = [
+  null,
+  pages.sprites,
+  'You paint the tile map and lay out the menus in the editor. The sprites, your character among them, are made and moved by a little Lua: there are no blocks for that yet, and no 2D example to start from.'
+]
+
+// A walking character is the same starting point from C upwards.
+const sprite = (why) => ['psyqo_sprite', pages.textures, why, pages.controllers]
+
 const picks = {
-  none: { game: noCode, learn: noCode, port: noCode },
+  none: { game2d: noCode2d, game3d: noCode, learn: noCode, port: noCode },
   script: {
-    game: noCode,
+    game2d: noCode2d,
+    game3d: noCode,
     learn: [
       'book_tour',
       pages.book,
@@ -81,7 +105,10 @@ const picks = {
     ]
   },
   c: {
-    game: [
+    game2d: sprite(
+      'A character you walk around with the pad over a tiled background. PSYQo is a C++ library, and it takes little C++ to use it.'
+    ),
+    game3d: [
       'psyqo_cube',
       pages.psyqo,
       'PSYQo is a C++ library, and it takes little C++ to use it.'
@@ -98,7 +125,10 @@ const picks = {
     ]
   },
   cpp: {
-    game: [
+    game2d: sprite(
+      'A character you walk around with the pad over a tiled background, on a small C++20 library.'
+    ),
+    game3d: [
       'psyqo_cube',
       pages.psyqo,
       'A spinning cube to take apart, on a small C++20 library.'
@@ -115,7 +145,10 @@ const picks = {
     ]
   },
   console: {
-    game: [
+    game2d: sprite(
+      'No GTE and no ordering table: textured sprites, a palette each, and the pads.'
+    ),
+    game3d: [
       'psyqo_cube',
       pages.psyqo,
       'You know the shape of the job; this has the frame loop and a cube in place.'
@@ -136,11 +169,11 @@ const picks = {
 export function pick(know, want) {
   const choice = picks[know]?.[want]
   if (!choice) return undefined
-  const [template, page, why] = choice
+  const [template, page, why, more] = choice
   return {
     template,
     name: template ? templates[template] : 'SplashEdit NG',
-    page,
+    pages: more ? [page, more] : [page],
     why
   }
 }
@@ -177,9 +210,12 @@ export function render(container, actions) {
         ' '
       )
     }
-    result.append(
-      button('Read ' + choice.page.title, () => actions.onPage(choice.page.url))
-    )
+    for (const page of choice.pages) {
+      result.append(
+        button('Read ' + page.title, () => actions.onPage(page.url)),
+        ' '
+      )
+    }
   }
 
   for (const [key, question] of Object.entries(questions)) {
