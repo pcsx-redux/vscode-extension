@@ -840,7 +840,8 @@ function fromTemplate(template, directory, finish) {
       ],
       {
         projectName: name,
-        isCMake: template === bareMetalCMakeTemplate
+        isCMake: template === bareMetalCMakeTemplate,
+        isXMake: template === baseXMakeTemplate || template === psyqoXMakeTemplate
       }
     )
     if (finish) await finish(fullPath, progressReporter, tools)
@@ -955,6 +956,17 @@ const templates = {
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
     create: fromTemplate(psyqoTemplate, 'psyqo/cube')
   },
+  psyqo_sprite: {
+    name: 'PSYQo 2D Sprite',
+    category: 'PSYQo SDK',
+    description: 'A small 2D game to start from: a character walked with the pad over a tiled background, using the PSYQo SDK.',
+    url: 'https://github.com/pcsx-redux/nugget/tree/main/psyqo#how',
+    examples:
+      'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
+    requiredTools: ['git', 'make', 'toolchain'],
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
+    create: fromTemplate(psyqoTemplate, 'psyqo/sprite')
+  },
   psyqo_hello_xmake: {
     name: 'PSYQo Hello World (xmake)',
     category: 'PSYQo SDK',
@@ -978,6 +990,18 @@ const templates = {
     requiredTools: ['git', 'xmake', 'toolchain'],
     recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
     create: fromTemplate(psyqoXMakeTemplate, 'psyqo/cube-xmake')
+  },
+  psyqo_sprite_xmake: {
+    name: 'PSYQo 2D Sprite (xmake)',
+    category: 'PSYQo SDK',
+    description:
+      'A small 2D game to start from: a character walked with the pad over a tiled background, using the PSYQo SDK and an xmake-based build system.',
+    url: 'https://github.com/pcsx-redux/nugget/tree/main/psyqo#how',
+    examples:
+      'https://github.com/pcsx-redux/nugget/tree/main/psyqo/examples',
+    requiredTools: ['git', 'xmake', 'toolchain'],
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
+    create: fromTemplate(psyqoXMakeTemplate, 'psyqo/sprite-xmake')
   },
   psyq_netyaroze: {
     name: 'Net Yaroze Sprite',

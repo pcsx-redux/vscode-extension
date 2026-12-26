@@ -1,0 +1,22 @@
+# compile_flags.txt carries the target and include paths. This picks the language
+# standard and the cross compiler whose system headers clangd should read; clangd
+# only asks that compiler for them when started with --query-driver (see
+# .vscode/settings.json).
+If:
+  PathMatch: .*\.(cc|cpp|hh|hpp)
+CompileFlags:
+  Add: [-std=c++20]
+  Compiler: mipsel-none-elf-g++
+---
+# A .h here is C++ too, like the EASTL ones; clang would take it for C.
+If:
+  PathMatch: .*\.h
+CompileFlags:
+  Add: [-xc++-header, -std=c++20]
+  Compiler: mipsel-none-elf-g++
+---
+If:
+  PathMatch: .*\.c
+CompileFlags:
+  Add: [-std=gnu17]
+  Compiler: mipsel-none-elf-gcc

@@ -2,6 +2,7 @@
 
 - 0.8.0
   - A "The book" template category: the 26 examples of Learning the PlayStation (learn.consoledev.net) as projects, in the order of its chapters. Each is fetched from ps1dev/learn when you create it.
+  - PSYQo 2D Sprite templates (make and xmake): a character walked with the pad over a tiled background.
   - Two questions on the WELCOME tab (what you can already do, what you want to do) say which template to start from and what to read.
   - Faster tool list on Windows: PowerShell is only asked about Store Pythons when no other Python runs.
 - 0.7.0
