@@ -26,6 +26,19 @@ If you wish to build the project manually or outside of VS Code, you may open a
 terminal in the project's root directory and run one of the following commands:
 
 ```bash
+{{#isXMake}}
+# Build in debug mode
+xmake f -y -m debug
+xmake
+
+# Build in release mode
+xmake f -y -m release
+xmake
+
+# Delete all built files
+xmake clean
+{{/isXMake}}
+{{^isXMake}}
 {{^isCMake}}
 # Build in debug mode
 make BUILD=Debug
@@ -36,6 +49,7 @@ make
 # Delete all built files
 make clean
 {{/isCMake}}
+{{/isXMake}}
 {{#isCMake}}
 # Prepare for a debug build
 cmake --preset debug

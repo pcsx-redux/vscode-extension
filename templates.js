@@ -840,7 +840,8 @@ function fromTemplate(template, directory, finish) {
       ],
       {
         projectName: name,
-        isCMake: template === bareMetalCMakeTemplate
+        isCMake: template === bareMetalCMakeTemplate,
+        isXMake: template === baseXMakeTemplate || template === psyqoXMakeTemplate
       }
     )
     if (finish) await finish(fullPath, progressReporter, tools)
