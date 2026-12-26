@@ -1,5 +1,8 @@
 # Changelog
 
+- Unreleased
+  - macOS: the panel installs Python with Homebrew.
+  - Linux with brew: installing Python also puts `python3` on PATH, which the panel looks for.
 - 0.8.0
   - A "The book" template category: the 26 examples of Learning the PlayStation (learn.consoledev.net) as projects, in the order of its chapters. Each is fetched from ps1dev/learn when you create it.
   - PSYQo 2D Sprite templates (make and xmake): a character walked with the pad over a tiled background.
