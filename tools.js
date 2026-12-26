@@ -208,6 +208,28 @@ async function runLinuxToolchainBuild() {
   applyToolchainPath()
 }
 
+async function installWithBrewOnMac(name, formulae) {
+  try {
+    if (await checkInstalled('brew')) {
+      await terminal.run('brew', ['install', ...formulae])
+    } else {
+      await terminal.run('/bin/bash', [
+        '-c',
+        '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
+      ])
+      requiresReboot = true
+      vscode.window.showInformationMessage(
+        'Installing the Brew tool requires a reboot. Please reboot your computer before proceeding further.'
+      )
+    }
+  } catch (error) {
+    vscode.window.showErrorMessage(
+      `An error occurred while installing ${name}. Please install it manually.`
+    )
+    throw error
+  }
+}
+
 async function installToolchain() {
   switch (process.platform) {
     case 'win32':
@@ -239,29 +261,10 @@ async function installToolchain() {
       }
       break
     case 'darwin':
-      try {
-        if (await checkInstalled('brew')) {
-          await terminal.run('brew', [
-            'install',
-            'pcsx-redux/mips/mipsel-none-elf-binutils',
-            'pcsx-redux/mips/mipsel-none-elf-gcc'
-          ])
-        } else {
-          await terminal.run('/bin/bash', [
-            '-c',
-            '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
-          ])
-          requiresReboot = true
-          vscode.window.showInformationMessage(
-            'Installing the Brew tool requires a reboot. Please reboot your computer before proceeding further.'
-          )
-        }
-      } catch (error) {
-        vscode.window.showErrorMessage(
-          'An error occurred while installing the MIPS toolchain. Please install it manually.'
-        )
-        throw error
-      }
+      await installWithBrewOnMac('the MIPS toolchain', [
+        'pcsx-redux/mips/mipsel-none-elf-binutils',
+        'pcsx-redux/mips/mipsel-none-elf-gcc'
+      ])
       break
     default:
       vscode.window.showErrorMessage(
@@ -309,25 +312,7 @@ async function installGDB() {
       }
       break
     case 'darwin':
-      try {
-        if (await checkInstalled('brew')) {
-          await terminal.run('brew', ['install', 'gdb'])
-        } else {
-          await terminal.run('/bin/bash', [
-            '-c',
-            '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
-          ])
-          requiresReboot = true
-          vscode.window.showInformationMessage(
-            'Installing the Brew tool requires a reboot. Please reboot your computer before proceeding further.'
-          )
-        }
-      } catch (error) {
-        vscode.window.showErrorMessage(
-          'An error occurred while installing GDB Multiarch. Please install it manually. Alternatively, you can install linuxbrew, and refresh this panel.'
-        )
-        throw error
-      }
+      await installWithBrewOnMac('GDB', ['gdb'])
       break
     default:
       vscode.window.showErrorMessage(
@@ -495,25 +480,7 @@ async function installCMake() {
       }
       break
     case 'darwin':
-      try {
-        if (await checkInstalled('brew')) {
-          await terminal.run('brew', ['install', 'cmake'])
-        } else {
-          await terminal.run('/bin/bash', [
-            '-c',
-            '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
-          ])
-          requiresReboot = true
-          vscode.window.showInformationMessage(
-            'Installing the Brew tool requires a reboot. Please reboot your computer before proceeding further.'
-          )
-        }
-      } catch (error) {
-        vscode.window.showErrorMessage(
-          'An error occurred while installing CMake. Please install it manually. Alternatively, you can install linuxbrew, and refresh this panel.'
-        )
-        throw error
-      }
+      await installWithBrewOnMac('CMake', ['cmake'])
       break
     default:
       vscode.window.showErrorMessage(
@@ -591,7 +558,7 @@ async function installPython() {
             message: 'Installing Python requires root privileges.'
           })
         } else if (await checkInstalled('brew')) {
-          await terminal.run('brew', ['install', 'python@3.12'])
+          await terminal.run('brew', ['install', 'python3'])
         } else {
           vscode.window.showErrorMessage(
             'Your Linux distribution is not supported. You need to install Python manually. Alternatively, you can install linuxbrew, and refresh this panel.'
@@ -604,6 +571,9 @@ async function installPython() {
         )
         throw error
       }
+      break
+    case 'darwin':
+      await installWithBrewOnMac('Python', ['python3'])
       break
     default:
       vscode.window.showErrorMessage(
