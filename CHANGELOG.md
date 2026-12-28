@@ -1,6 +1,8 @@
 # Changelog
 
-- Unreleased
+- 0.9.0
+  - A "Madnight Engine" template category: four small 3D games to start from, by forceh, made with the engine's v2.2.0: a menu and a HUD, a character with three cameras, the same one animated, and particles.
+  - The questions on the WELCOME tab send C++ programmers who want to make a 3D game there.
   - macOS: the panel installs Python with Homebrew.
   - Linux with brew: installing Python also puts `python3` on PATH, which the panel looks for.
 - 0.8.0

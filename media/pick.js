@@ -37,6 +37,10 @@ const pages = {
     title: 'Learning the PlayStation, chapter 1: The machine',
     url: 'https://learn.consoledev.net/the-machine/'
   },
+  madnight: {
+    title: 'the Madnight Engine documentation',
+    url: 'https://forceh91.github.io/psyqo-madnight-engine/getting-started/overview'
+  },
   psyqo: {
     title: 'the PSYQo guide',
     url: 'https://github.com/pcsx-redux/nugget/tree/main/psyqo#how'
@@ -67,6 +71,7 @@ const templates = {
   psyqo_sprite: 'PSYQo 2D Sprite',
   book_tour: '1. The machine: tour, under The book',
   psyqo_cube: 'PSYQo Cube',
+  madnight_game_object: 'Madnight Game Object',
   psyqo_hello: 'PSYQo Hello World',
   cmake_cube: 'Cube (CMake)',
   nugget_empty: 'Empty (Nugget)'
@@ -129,9 +134,9 @@ const picks = {
       'A character you walk around with the pad over a tiled background, on a small C++20 library.'
     ),
     game3d: [
-      'psyqo_cube',
-      pages.psyqo,
-      'A spinning cube to take apart, on a small C++20 library.'
+      'madnight_game_object',
+      pages.madnight,
+      'A character in a 3D scene and three kinds of camera, on an engine that has models, animations and menus in place.'
     ],
     learn: [
       'book_tour',
