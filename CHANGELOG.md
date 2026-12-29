@@ -1,6 +1,6 @@
 # Changelog
 
-- Unreleased
+- 0.9.1
   - A `psxDev.reduxPath` setting: Launch PCSX-Redux starts your own copy and downloads nothing.
 - 0.9.0
   - A "Madnight Engine" template category: four small 3D games to start from, by forceh, made with the engine's v2.3.0: a menu and a HUD, a character with three cameras, the same one animated, and particles.
