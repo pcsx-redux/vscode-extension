@@ -89,7 +89,21 @@ function checkLocalFile (filename) {
   })
 }
 
+function configuredPath () {
+  return vscode.workspace.getConfiguration('psxDev').get('reduxPath')
+}
+
+// The application bundle is what macOS users see, the program is inside it.
+function programInBundle (file) {
+  return /\.app\/?$/.test(file)
+    ? path.join(file, 'Contents', 'MacOS', 'PCSX-Redux')
+    : file
+}
+
 exports.check = () => {
+  // A copy of the user's own needs no download, and launch() says so when it
+  // isn't there.
+  if (configuredPath()) return Promise.resolve(true)
   const path = binaryPath()
   if (path === undefined) return Promise.resolve(false)
   return checkLocalFile(path)
@@ -188,8 +202,11 @@ exports.install = async () => {
 }
 
 exports.launch = async () => {
-  let path = binaryPath()
-  if (path === undefined || !(await checkLocalFile(path))) path = 'PCSX-Redux'
+  const configured = configuredPath()
+  const program = configured ? programInBundle(configured) : binaryPath()
+  if (configured && !(await checkLocalFile(program))) {
+    throw new Error(`psxDev.reduxPath: there is no ${program}.`)
+  }
   // Settings live next to the extension's storage rather than next to the
   // binary, so that they survive an emulator update. -portable takes the
   // directory as its argument; passing it bare would mean "the current
@@ -208,7 +225,7 @@ exports.launch = async () => {
     pcdrvOpts.push(workspace[0].uri.fsPath)
   }
   return terminal.run(
-    path,
+    program,
     [
       '-stdout',
       '-lua_stdout',
