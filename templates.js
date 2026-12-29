@@ -457,14 +457,14 @@ const psyqoTemplate = combine(baseNuggetTemplate, {
           {
             includePath: [
               '${workspaceFolder}/third_party/nugget/third_party/EASTL/include',
-              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/common'
+              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/Common'
             ],
             name: 'Win32'
           },
           {
             includePath: [
               '${workspaceFolder}/third_party/nugget/third_party/EASTL/include',
-              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/common'
+              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/Common'
             ],
             name: 'linux'
           }
@@ -614,14 +614,14 @@ const psyqoXMakeTemplate = combine(baseXMakeTemplate, {
           {
             includePath: [
               '${workspaceFolder}/third_party/nugget/third_party/EASTL/include',
-              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/common'
+              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/Common'
             ],
             name: 'Win32'
           },
           {
             includePath: [
               '${workspaceFolder}/third_party/nugget/third_party/EASTL/include',
-              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/common'
+              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/Common'
             ],
             name: 'linux'
           }
@@ -758,7 +758,7 @@ function madnightTemplate() {
         '${workspaceFolder}/madnight_engine/src',
         nugget,
         nugget + '/third_party/EASTL/include',
-        nugget + '/third_party/EABase/include/common'
+        nugget + '/third_party/EABase/include/Common'
       ])
   }
   // The first build has the whole engine in it.
