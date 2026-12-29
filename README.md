@@ -38,7 +38,7 @@ The TOOLS tab installs the tools on the most common systems. Where that does not
 - On Linux, PCSX-Redux is an AppImage and needs FUSE (the `fusermount` program).
 - A project's folder can't have a space anywhere in its path. If your user name has one, pick another folder when creating a project, such as `C:\psx`.
 - The ARM64 build of VS Code on Windows has no PCSX-Redux or SplashEdit NG build yet.
-- PCSX-Redux is always downloaded by the extension; a copy already installed on the system does not count as installed.
+- `PSX.Dev: Launch PCSX-Redux` downloads its own PCSX-Redux the first time. To start yours instead, put its full path in the `psxDev.reduxPath` setting.
 - SplashEdit NG has builds for Windows and Linux on x86-64 (glibc 2.38 or newer), and for macOS on Apple silicon.
 
 The [changelog](CHANGELOG.md) lists what each version changed.

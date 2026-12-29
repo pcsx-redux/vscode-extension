@@ -17,7 +17,8 @@
       "description": "The panel and the walkthrough work. Building, debugging and running tools in the project ask for trust first.",
       "restrictedConfigurations": [
         "psxDev.xmakePath",
-        "psxDev.toolchainPath"
+        "psxDev.toolchainPath",
+        "psxDev.reduxPath"
       ]
     }
   },
@@ -49,6 +50,11 @@
           "type": "string",
           "default": "",
           "description": "Root of a MIPS toolchain whose bin directory is put first on PATH for VS Code's terminals and tasks. Left empty, the toolchain is looked up in your PATH. Installing the toolchain from the PSX.Dev panel on Windows unpacks it under the extension's storage and points this at it."
+        },
+        "psxDev.reduxPath": {
+          "type": "string",
+          "default": "",
+          "description": "Full path to your own PCSX-Redux: the program, or on macOS the .app. Launch PCSX-Redux starts that one and downloads nothing. Left empty, it downloads a copy the first time and starts that."
         }
       }
     },
