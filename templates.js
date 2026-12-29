@@ -1088,9 +1088,8 @@ async function copyBookExample(git, fullPath, example) {
   }
 }
 
-// clangd reads the flags of the PSYQo templates, plus the example's two
-// include directories.
-async function writeBookClangdFiles(git, fullPath, example) {
+// clangd reads the flags of the PSYQo templates, as changed by edit().
+async function writeClangdFiles(git, fullPath, edit) {
   const psyqo = path.join(extensionUri.fsPath, 'templates', 'psyqo', 'cube')
   await fs.copy(
     path.join(psyqo, '.clangd'),
@@ -1102,12 +1101,19 @@ async function writeBookClangdFiles(git, fullPath, example) {
   )
   await fs.writeFile(
     path.join(fullPath, 'compile_flags.txt'),
-    // voices encodes its samples at compile time, past clang's default limit.
-    flags.trimEnd() +
+    edit(flags.trimEnd())
+  )
+  await git.add(['.clangd', 'compile_flags.txt'])
+}
+
+// Plus the example's two include directories.
+function writeBookClangdFiles(git, fullPath, example) {
+  // voices encodes its samples at compile time, past clang's default limit.
+  return writeClangdFiles(git, fullPath, (flags) =>
+    flags +
       '\n-Ici\n-Iexamples/' + example.name +
       '\n-fconstexpr-steps=10000000\n'
   )
-  await git.add(['.clangd', 'compile_flags.txt'])
 }
 
 for (const example of book.examples) {
@@ -1179,26 +1185,13 @@ async function copyMadnightTemplate(git, fullPath, name, directory) {
   }
 }
 
-// The flags of the PSYQo templates, with the engine's include directories.
-async function writeMadnightClangdFiles(git, fullPath, assets) {
-  const psyqo = path.join(extensionUri.fsPath, 'templates', 'psyqo', 'cube')
-  await fs.copy(
-    path.join(psyqo, '.clangd'),
-    path.join(fullPath, '.clangd')
-  )
-  const flags = await fs.readFile(
-    path.join(psyqo, 'compile_flags.txt'),
-    'utf8'
-  )
-  await fs.writeFile(
-    path.join(fullPath, 'compile_flags.txt'),
-    flags
-      .trimEnd()
-      .replaceAll('-Ithird_party/', '-Imadnight_engine/third_party/') +
+// With the engine's include directories.
+function writeMadnightClangdFiles(git, fullPath, assets) {
+  return writeClangdFiles(git, fullPath, (flags) =>
+    flags.replaceAll('-Ithird_party/', '-Imadnight_engine/third_party/') +
       '\n-Imadnight_engine/src\n' +
       (assets ? '-DPCDRV\n' : '')
   )
-  await git.add(['.clangd', 'compile_flags.txt'])
 }
 
 for (const example of madnight.examples) {
