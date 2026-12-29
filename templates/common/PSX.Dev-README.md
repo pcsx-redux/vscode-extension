@@ -14,6 +14,17 @@ It also builds a disc image, for which you need Python. Before debugging, open
 {{/disc}}
 
 {{/book}}
+{{#madnight}}
+This is a game made with the [Madnight Engine]({{{url}}}), {{release}}. Its
+source is in `src/`, and the engine is in `madnight_engine/`.
+{{#assets}}
+
+The files in `assets/` get packed into `build/assets.bin` when you build, for
+which you need Python. The game reads that from your computer, so PCSX-Redux has
+to be started with the "PSX.Dev: Launch PCSX-Redux" command.
+{{/assets}}
+
+{{/madnight}}
 In order to build your project, open the command palette (Ctrl+Shift+P) and run
 the "PSX.Dev: Build Debug" command, or the "PSX.Dev: Build Release" command to
 build it in release mode (enabling additional optimizations that would interfere

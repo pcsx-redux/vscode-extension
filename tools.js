@@ -61,7 +61,14 @@ async function checkCommands(commands, args) {
 // target. So on Linux, ask each candidate to switch to the R3000 rather than
 // trusting its name.
 async function findMipsGdb() {
-  if (process.platform === 'darwin') return findCommand(['gdb'], ['--version'])
+  if (process.platform === 'darwin') {
+    // Homebrew's gdb knows every target. The others are what cross builds of it
+    // are called.
+    return findCommand(
+      ['gdb', 'gdb-multiarch', 'mipsel-none-elf-gdb', 'mips-elf-gdb'],
+      ['--version']
+    )
+  }
   if (process.platform !== 'linux') {
     return findCommand(['gdb-multiarch'], ['--version'])
   }
@@ -870,9 +877,10 @@ exports.applyToolchainPath = (collection) => {
 exports.findPython = findPython
 exports.findMipsGdb = findMipsGdb
 
-// The project templates' launch configurations call gdb-multiarch on Linux. Where
-// the MIPS-capable gdb has another name (plain gdb on Arch), substitute it when the
-// session starts, so nothing machine-specific is written into the project.
+// The project templates' launch configurations call gdb-multiarch on Linux, and
+// gdb on macOS. Where the MIPS-capable gdb has another name (plain gdb on Arch,
+// mips-elf-gdb), substitute it when the session starts, so nothing
+// machine-specific is written into the project.
 exports.resolveMipsGdb = async (configuration) => {
   if (
     process.platform === 'linux' &&
@@ -881,6 +889,18 @@ exports.resolveMipsGdb = async (configuration) => {
   ) {
     const gdb = await findMipsGdb()
     if (gdb) configuration.miDebuggerPath = gdb
+  }
+  if (
+    process.platform === 'darwin' &&
+    (configuration.osx?.miDebuggerPath ?? configuration.miDebuggerPath) ===
+      'gdb' &&
+    !(await checkCommands(['gdb'], ['--version']))
+  ) {
+    const gdb = await findMipsGdb()
+    if (gdb) {
+      configuration.miDebuggerPath = gdb
+      if (configuration.osx) configuration.osx.miDebuggerPath = gdb
+    }
   }
   return configuration
 }

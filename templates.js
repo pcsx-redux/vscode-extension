@@ -9,6 +9,7 @@ const tools = require('./tools.js')
 const terminal = require('./terminal.js')
 const progressNotification = require('./progressnotification.js')
 const book = require('./book.js')
+const madnight = require('./madnight.js')
 
 let extensionUri
 
@@ -456,14 +457,14 @@ const psyqoTemplate = combine(baseNuggetTemplate, {
           {
             includePath: [
               '${workspaceFolder}/third_party/nugget/third_party/EASTL/include',
-              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/common'
+              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/Common'
             ],
             name: 'Win32'
           },
           {
             includePath: [
               '${workspaceFolder}/third_party/nugget/third_party/EASTL/include',
-              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/common'
+              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/Common'
             ],
             name: 'linux'
           }
@@ -613,14 +614,14 @@ const psyqoXMakeTemplate = combine(baseXMakeTemplate, {
           {
             includePath: [
               '${workspaceFolder}/third_party/nugget/third_party/EASTL/include',
-              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/common'
+              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/Common'
             ],
             name: 'Win32'
           },
           {
             includePath: [
               '${workspaceFolder}/third_party/nugget/third_party/EASTL/include',
-              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/common'
+              '${workspaceFolder}/third_party/nugget/third_party/EABase/include/Common'
             ],
             name: 'linux'
           }
@@ -734,6 +735,46 @@ function bookTemplate(example) {
   template.modules[0].commit = book.learn.nugget
   return template
 }
+
+// A Madnight Engine project has the engine as its only submodule, which brings
+// its own nugget. What it builds is in build/.
+function madnightTemplate() {
+  // A copy to edit, as combine() cannot replace a value, only add to a list.
+  const template = structuredClone(baseNuggetTemplate)
+  const file = (name) => template.files.find((file) => file.name === name)
+  const elf = 'build/${workspaceRootFolderName}.elf'
+  const debug = file('.vscode/launch.json').content.configurations[0]
+  debug.program = '${workspaceFolder}/' + elf
+  debug.postRemoteConnectCommands = [
+    { text: 'monitor reset shellhalt' },
+    { text: 'load ./' + elf }
+  ]
+  const nugget = '${workspaceFolder}/madnight_engine/third_party/nugget'
+  for (const configuration of file('.vscode/c_cpp_properties.json').content
+    .configurations) {
+    configuration.includePath = configuration.includePath
+      .filter((include) => !include.endsWith('/third_party/nugget'))
+      .concat([
+        '${workspaceFolder}/madnight_engine/src',
+        nugget,
+        nugget + '/third_party/EASTL/include',
+        nugget + '/third_party/EABase/include/Common'
+      ])
+  }
+  // The first build has the whole engine in it.
+  for (const task of file('.vscode/tasks.json').content.tasks) {
+    task.command = task.command.replace(/^make/, 'make -j4')
+  }
+  file('.gitignore').content.push('build/')
+  template.modules = [
+    {
+      name: 'madnight_engine',
+      url: madnight.engine.url,
+      commit: madnight.engine.commit
+    }
+  ]
+  return template
+}
 /* eslint-enable no-template-curly-in-string */
 
 async function createGitRepository(fullPath, template, progressReporter) {
@@ -746,7 +787,16 @@ async function createGitRepository(fullPath, template, progressReporter) {
       await fs.mkdirp(path.join(fullPath, path.dirname(file.name)))
       const fileFullPath = path.join(fullPath, file.name)
       if (file.type === 'json') {
-        await fs.writeFile(fileFullPath, JSON.stringify(file.content, null, 2))
+        // The program is named after the project, and keeps that name when the
+        // folder is renamed, or cloned under another one.
+        const name = JSON.stringify(path.basename(fullPath)).slice(1, -1)
+        await fs.writeFile(
+          fileFullPath,
+          JSON.stringify(file.content, null, 2).replaceAll(
+            '${workspaceRootFolderName}',
+            () => name
+          )
+        )
       } else if (file.type === 'text') {
         await fs.writeFile(fileFullPath, file.content)
       } else if (file.type === 'textarray') {
@@ -1038,9 +1088,8 @@ async function copyBookExample(git, fullPath, example) {
   }
 }
 
-// clangd reads the flags of the PSYQo templates, plus the example's two
-// include directories.
-async function writeBookClangdFiles(git, fullPath, example) {
+// clangd reads the flags of the PSYQo templates, as changed by edit().
+async function writeClangdFiles(git, fullPath, edit) {
   const psyqo = path.join(extensionUri.fsPath, 'templates', 'psyqo', 'cube')
   await fs.copy(
     path.join(psyqo, '.clangd'),
@@ -1052,12 +1101,19 @@ async function writeBookClangdFiles(git, fullPath, example) {
   )
   await fs.writeFile(
     path.join(fullPath, 'compile_flags.txt'),
-    // voices encodes its samples at compile time, past clang's default limit.
-    flags.trimEnd() +
+    edit(flags.trimEnd())
+  )
+  await git.add(['.clangd', 'compile_flags.txt'])
+}
+
+// Plus the example's two include directories.
+function writeBookClangdFiles(git, fullPath, example) {
+  // voices encodes its samples at compile time, past clang's default limit.
+  return writeClangdFiles(git, fullPath, (flags) =>
+    flags +
       '\n-Ici\n-Iexamples/' + example.name +
       '\n-fconstexpr-steps=10000000\n'
   )
-  await git.add(['.clangd', 'compile_flags.txt'])
 }
 
 for (const example of book.examples) {
@@ -1102,11 +1158,92 @@ for (const example of book.examples) {
   }
 }
 
+// The files of one of the engine's templates, from the project's own copy of
+// the engine.
+async function copyMadnightTemplate(git, fullPath, name, directory) {
+  const source = path.join(fullPath, 'madnight_engine', 'templates', directory)
+  for (const file of await fs.readdir(source)) {
+    if (file !== 'Makefile') {
+      await fs.copy(path.join(source, file), path.join(fullPath, file))
+    }
+  }
+  const makefile = await fs.readFile(path.join(source, 'Makefile'), 'utf8')
+  const nameLine = /^NAME = .*$/m
+  if (!nameLine.test(makefile)) {
+    throw new Error('The Makefile of ' + directory + ' has no NAME.')
+  }
+  await fs.writeFile(
+    path.join(fullPath, 'Makefile'),
+    makefile
+      .replace(nameLine, 'NAME = ' + name)
+      // Its comments name the disc image too.
+      .replaceAll('build/' + directory + '.', 'build/' + name + '.')
+  )
+  await git.add(['Makefile', 'src'])
+  if (await fs.pathExists(path.join(fullPath, 'assets'))) {
+    await git.add('assets')
+  }
+}
+
+// With the engine's include directories.
+function writeMadnightClangdFiles(git, fullPath, assets) {
+  return writeClangdFiles(git, fullPath, (flags) =>
+    flags.replaceAll('-Ithird_party/', '-Imadnight_engine/third_party/') +
+      '\n-Imadnight_engine/src\n' +
+      (assets ? '-DPCDRV\n' : '')
+  )
+}
+
+for (const example of madnight.examples) {
+  const { directory, assets } = example
+  const requiredTools = ['git', 'make', 'toolchain']
+  if (assets) requiredTools.push('python')
+  templates[example.id] = {
+    name: 'Madnight ' + example.name,
+    category: 'Madnight Engine',
+    description: example.description,
+    url: example.url,
+    examples:
+      'https://github.com/Forceh91/psyqo-madnight-engine/tree/' +
+      madnight.engine.release + '/templates',
+    requiredTools,
+    recommendedTools: ['gdb', 'debugger', 'redux', 'clangd'],
+    create: async function (fullPath, projectName, progressReporter) {
+      const git = await createGitRepository(
+        fullPath,
+        madnightTemplate(),
+        progressReporter
+      )
+      await copyMadnightTemplate(git, fullPath, projectName, directory)
+      await writeMadnightClangdFiles(git, fullPath, assets)
+      await copyTemplateDirectory(
+        git,
+        fullPath,
+        projectName,
+        [path.join(extensionUri.fsPath, 'templates', 'common')],
+        {
+          projectName,
+          isCMake: false,
+          madnight: {
+            url: madnight.site,
+            release: madnight.engine.release,
+            assets
+          }
+        }
+      )
+    }
+  }
+}
+
 exports.list = templates
 exports.categories = {
   'The book': {
     description:
       'The examples of "Learning the PlayStation" (learn.consoledev.net), in the order of its chapters. Documentation opens the chapter that walks through the example. Each project is fetched from ps1dev/learn when you create it.'
+  },
+  'Madnight Engine': {
+    description:
+      'Small 3D games to start from, made with the Madnight Engine by Matt Hadden (forceh). It is written in C++20 on top of PSYQo, and comes with models, animations, cameras, menus and more. The files of a template are yours to use as you like (MIT-0). The engine itself is LGPL-2.1.'
   },
   'Bare metal': {
     description:

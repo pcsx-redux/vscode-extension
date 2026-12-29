@@ -1,7 +1,10 @@
 # Changelog
 
-- Unreleased
+- 0.9.0
+  - A "Madnight Engine" template category: four small 3D games to start from, by forceh, made with the engine's v2.3.0: a menu and a HUD, a character with three cameras, the same one animated, and particles.
+  - The questions on the WELCOME tab send C++ programmers who want to make a 3D game there.
   - macOS: the panel installs Python with Homebrew.
+  - macOS: a GDB called `mips-elf-gdb`, `mipsel-none-elf-gdb` or `gdb-multiarch` is found too, by the panel and by F5.
   - Linux with brew: installing Python also puts `python3` on PATH, which the panel looks for.
 - 0.8.0
   - A "The book" template category: the 26 examples of Learning the PlayStation (learn.consoledev.net) as projects, in the order of its chapters. Each is fetched from ps1dev/learn when you create it.
