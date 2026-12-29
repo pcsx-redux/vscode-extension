@@ -6,9 +6,9 @@
 
 const engine = {
   url: 'https://github.com/Forceh91/psyqo-madnight-engine.git',
-  release: 'v2.2.0',
+  release: 'v2.3.0',
   // The commit of that release.
-  commit: 'cedfff9de23bee2f14e1d653f0d768bc4ddcef3f'
+  commit: '582aa650fb268111fddb4c6757e371a7fce7f638'
 }
 
 const docs = 'https://forceh91.github.io/psyqo-madnight-engine/'

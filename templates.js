@@ -787,7 +787,16 @@ async function createGitRepository(fullPath, template, progressReporter) {
       await fs.mkdirp(path.join(fullPath, path.dirname(file.name)))
       const fileFullPath = path.join(fullPath, file.name)
       if (file.type === 'json') {
-        await fs.writeFile(fileFullPath, JSON.stringify(file.content, null, 2))
+        // The program is named after the project, and keeps that name when the
+        // folder is renamed, or cloned under another one.
+        const name = JSON.stringify(path.basename(fullPath)).slice(1, -1)
+        await fs.writeFile(
+          fileFullPath,
+          JSON.stringify(file.content, null, 2).replaceAll(
+            '${workspaceRootFolderName}',
+            () => name
+          )
+        )
       } else if (file.type === 'text') {
         await fs.writeFile(fileFullPath, file.content)
       } else if (file.type === 'textarray') {
