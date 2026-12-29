@@ -295,6 +295,11 @@ exports.activate = (context) => {
       if (event.affectsConfiguration('psxDev.toolchainPath')) {
         tools.applyToolchainPath()
       }
+      // Setting or clearing the path changes whether Launch PCSX-Redux has to
+      // download a copy first.
+      if (event.affectsConfiguration('psxDev.reduxPath')) {
+        tools.list.redux.installed = undefined
+      }
     })
   )
 
