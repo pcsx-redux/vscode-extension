@@ -27,6 +27,8 @@ function row(id, ...content) {
 // arrives in between waits.
 let pressed = false
 let waiting
+// The field, and the line it was given.
+let shown
 document.addEventListener('pointerdown', () => {
   pressed = true
 })
@@ -56,13 +58,19 @@ export function render(container, state, post) {
     return
   }
 
+  // An update that isn't about the line leaves what is being typed.
+  const draft = shown?.variables === state.variables
   const field = element('vscode-text-field', 'Build variables', {
     id: 'build-variables',
     placeholder: 'NAME=value OTHER=value',
-    value: state.variables,
+    value: draft ? shown.field.value : state.variables,
     size: 60
   })
-  const save = (variables) => post({ command: 'setBuildVariables', variables })
+  shown = { field, variables: state.variables }
+  const save = (variables) => {
+    field.value = variables
+    post({ command: 'setBuildVariables', variables })
+  }
   field.addEventListener('change', () => save(field.value))
 
   view.append(element('h2', 'Build ' + state.project))

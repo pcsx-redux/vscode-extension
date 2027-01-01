@@ -147,7 +147,8 @@ exports.run = async () => {
   // Where the variables can't be added, nothing is built without them.
   for (const task of [
     { ...debug, command: 'make && echo done' },
-    { ...debug, command: 'cmake --build build' },
+    { ...debug, command: 'make\necho done' },
+    { ...debug, command: 'cmake --build make' },
     { ...debug, command: 'make', dependsOn: 'Clean' }
   ]) {
     await own([task, { label: 'Clean', type: 'shell', command: 'make clean' }])

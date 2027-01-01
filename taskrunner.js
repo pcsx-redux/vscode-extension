@@ -101,11 +101,10 @@ async function chooseMakeFolder () {
   return choice.folder
 }
 
-function makeCommand (name) {
-  const variables = parseVariables(getVariables())
+function makeCommand (name, variables) {
   // A BUILD of your own replaces the button's.
   const own =
-    name === 'Build Debug' && variables.some((text) => /^BUILD\W?=/.test(text))
+    name === 'Build Debug' && variables.some((text) => /^BUILD[:+?]?=/.test(text))
   return ['make', own ? '' : buttons[name], ...variables.map(quote)]
     .filter(Boolean)
     .join(' ')
@@ -125,7 +124,7 @@ function createTask (name, execution, scope, problemMatchers) {
   return task
 }
 
-function makeTask (name, folder) {
+function makeTask (name, folder, variables) {
   const project = projectFolder()
   const cwd = path.resolve(project.uri.fsPath, folder)
   // $gcc looks for the files from the project's folder, so in another one it
@@ -133,7 +132,7 @@ function makeTask (name, folder) {
   const atRoot = path.relative(cwd, project.uri.fsPath) === ''
   return createTask(
     name,
-    new vscode.ShellExecution(makeCommand(name), { cwd }),
+    new vscode.ShellExecution(makeCommand(name, variables), { cwd }),
     project,
     atRoot && name !== 'Clean' ? ['$gcc'] : []
   )
@@ -155,11 +154,16 @@ function configuredTask (name) {
 
 const text = (value) => (typeof value === 'object' ? value.value : value)
 
-// A command that ends with a call to make, and so can take more arguments.
+const isMake = (program) =>
+  /^(?:.*[\\/])?(?:g|mingw32-)?make(?:\.exe)?$/i.test(program)
+
+// A command line whose last command is a call to make, and so can take more
+// arguments at its end.
 function endsWithMake (commandLine) {
-  return /(?:^|[\s;&|])"?(?:[^\s"]*[\\/])?(?:g|mingw32-)?make(?:\.exe)?"?(?:\s[^&|;<>#]*)?$/i.test(
-    commandLine
+  const last = /(?:^|[;&|])[ \t]*(?:\w+=[^\s"';&|]*[ \t]+)*(?:"([^"\n]+)"|([^\s"';&|]+))(?:[ \t][^;&|<>#\n]*)?$/.exec(
+    commandLine.trim()
   )
+  return last !== null && isMake(last[1] ?? last[2])
 }
 
 // VS Code runs the tasks of a tasks.json as they are written: to add variables
@@ -168,13 +172,13 @@ function withVariables (task, variables) {
   const { execution } = task
   const refuse = (why) => {
     throw new Error(
-      `The build variables '${getVariables()}' can't be added to this project's '${task.name}' task, as it ${why}. Empty them in the PSX.Dev panel to run it without.`
+      `The build variables '${variables.join(' ')}' can't be added to this project's '${task.name}' task, as it ${why}. Empty them in the PSX.Dev panel to run it without.`
     )
   }
   if (configuredTask(task.name)?.dependsOn) refuse('depends on other tasks')
   let copy
   if (execution instanceof vscode.ProcessExecution) {
-    if (endsWithMake(execution.process)) {
+    if (isMake(execution.process)) {
       copy = new vscode.ProcessExecution(
         execution.process,
         [...execution.args, ...variables],
@@ -189,7 +193,7 @@ function withVariables (task, variables) {
           execution.options
         )
       }
-    } else if (endsWithMake(text(execution.command))) {
+    } else if (isMake(text(execution.command))) {
       copy = new vscode.ShellExecution(
         execution.command,
         [...execution.args, ...variables],
@@ -206,6 +210,8 @@ function withVariables (task, variables) {
 async function run (name) {
   const project = projectFolder()
   if (!project) throw new Error('Please open a project first.')
+  // The line may change while the tasks are fetched.
+  const variables = parseVariables(getVariables())
   // This is what asks for trust.
   const tasks = await vscode.tasks.fetchTasks()
   if (!vscode.workspace.isTrusted) return undefined
@@ -213,7 +219,6 @@ async function run (name) {
     (task) => task.name === name && task.source !== source
   )
   if (task) {
-    const variables = parseVariables(getVariables())
     return vscode.tasks.executeTask(
       variables.length === 0 || task.definition.type === 'psxDev'
         ? task
@@ -231,18 +236,18 @@ async function run (name) {
     }
   }
   if (!folder) return undefined
-  return vscode.tasks.executeTask(makeTask(name, folder))
+  return vscode.tasks.executeTask(makeTask(name, folder, variables))
 }
 
 // What the panel shows. It doesn't fetch the tasks, as that asks for trust.
 function describe () {
   const project = projectFolder()
   if (!project) return {}
-  const variables = parseVariables(getVariables()).map(quote)
+  const variables = parseVariables(getVariables())
   const folder = getMakeFolder() || (hasMakefile('.') ? '.' : undefined)
   const commands = Object.keys(buttons).map((name) => {
     const task = configuredTask(name)
-    if (!task) return { name, command: makeCommand(name) }
+    if (!task) return { name, command: makeCommand(name, variables) }
     const command = [task.command, ...(task.args || [])].map(text).join(' ')
     const takesVariables =
       ['shell', 'process', undefined].includes(task.type) &&
@@ -252,7 +257,7 @@ function describe () {
       name,
       own: true,
       takesVariables,
-      command: takesVariables ? [command, ...variables].join(' ') : undefined
+      command: takesVariables ? [command, ...variables.map(quote)].join(' ') : undefined
     }
   })
   return {
@@ -269,15 +274,17 @@ const taskProvider = {
   provideTasks () {
     const folder = projectFolder() && getMakeFolder()
     if (!folder || !hasMakefile(folder)) return []
+    const variables = parseVariables(getVariables())
     return Object.keys(buttons)
       .filter((name) => !configuredTask(name))
-      .map((name) => makeTask(name, folder))
+      .map((name) => makeTask(name, folder, variables))
   },
   resolveTask (task) {
     const name = task.definition.task
     const folder = projectFolder() && (getMakeFolder() || '.')
     if (!folder || !(name in buttons)) return undefined
-    const { execution } = makeTask(name, folder)
+    const variables = parseVariables(getVariables())
+    const { execution } = makeTask(name, folder, variables)
     // VS Code only takes an answer that has the definition it gave.
     return new vscode.Task(
       task.definition,
