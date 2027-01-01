@@ -33,22 +33,22 @@ steps:
     inlineScript: |
       vsce publish --azure-credential --skip-duplicate --packagePath "psx-dev-$(extVersion).vsix"
 
-- script: ovsx publish --skip-duplicate "psx-dev-$(extVersion).vsix"
-  displayName: 'Publish to Open VSX'
-  env:
-    OVSX_PAT: $(OVSX_PAT)
-
 - task: GitHubRelease@1
   displayName: 'Attach the .vsix to a GitHub release'
   inputs:
     gitHubConnection: 'pcsx-redux-github'
     repositoryName: 'pcsx-redux/vscode-extension'
-    action: 'create'
+    # Creates the release if there is none, so a second run works too.
+    action: 'edit'
     target: '$(Build.SourceVersion)'
-    tagSource: 'userSpecifiedTag'
     tag: 'v$(extVersion)'
     title: '$(extVersion)'
     releaseNotesSource: 'filePath'
     releaseNotesFilePath: 'release-notes.md'
     assets: 'psx-dev-$(extVersion).vsix'
     addChangeLog: false
+
+- script: ovsx publish --skip-duplicate "psx-dev-$(extVersion).vsix"
+  displayName: 'Publish to Open VSX'
+  env:
+    OVSX_PAT: $(OVSX_PAT)
