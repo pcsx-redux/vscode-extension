@@ -50,9 +50,19 @@ function parseVariables (line) {
   })
 }
 
-// Double quotes mean the same to sh, PowerShell and cmd.
+const needsQuotes = (argument) => !/^[\w./\\:=+@-]+$/.test(argument)
+
+// For the end of a command line. VS Code hands that line to PowerShell in a way
+// that loses double quotes, and sh takes single ones too.
 function quote (argument) {
-  return /^[\w./\\:=+@-]+$/.test(argument) ? argument : `"${argument}"`
+  return needsQuotes(argument) ? `'${argument}'` : argument
+}
+
+// For a list of arguments, where VS Code adds the quotes of the shell it uses.
+function shellArgument (argument) {
+  return needsQuotes(argument)
+    ? { value: argument, quoting: vscode.ShellQuoting.Strong }
+    : argument
 }
 
 function getVariables () {
@@ -101,13 +111,12 @@ async function chooseMakeFolder () {
   return choice.folder
 }
 
-function makeCommand (name, variables) {
+function makeArguments (name, variables) {
   // A BUILD of your own replaces the button's.
   const own =
-    name === 'Build Debug' && variables.some((text) => /^BUILD[:+?]?=/.test(text))
-  return ['make', own ? '' : buttons[name], ...variables.map(quote)]
-    .filter(Boolean)
-    .join(' ')
+    name === 'Build Debug' &&
+    variables.some((text) => /^BUILD[:+?]?=/.test(text))
+  return [own ? '' : buttons[name], ...variables].filter(Boolean)
 }
 
 function createTask (name, execution, scope, problemMatchers) {
@@ -132,7 +141,11 @@ function makeTask (name, folder, variables) {
   const atRoot = path.relative(cwd, project.uri.fsPath) === ''
   return createTask(
     name,
-    new vscode.ShellExecution(makeCommand(name, variables), { cwd }),
+    new vscode.ShellExecution(
+      'make',
+      makeArguments(name, variables).map(shellArgument),
+      { cwd }
+    ),
     project,
     atRoot && name !== 'Clean' ? ['$gcc'] : []
   )
@@ -196,7 +209,7 @@ function withVariables (task, variables) {
     } else if (isMake(text(execution.command))) {
       copy = new vscode.ShellExecution(
         execution.command,
-        [...execution.args, ...variables],
+        [...execution.args, ...variables.map(shellArgument)],
         execution.options
       )
     }
@@ -247,7 +260,10 @@ function describe () {
   const folder = getMakeFolder() || (hasMakefile('.') ? '.' : undefined)
   const commands = Object.keys(buttons).map((name) => {
     const task = configuredTask(name)
-    if (!task) return { name, command: makeCommand(name, variables) }
+    if (!task) {
+      const command = ['make', ...makeArguments(name, variables).map(quote)]
+      return { name, command: command.join(' ') }
+    }
     const command = [task.command, ...(task.args || [])].map(text).join(' ')
     const takesVariables =
       ['shell', 'process', undefined].includes(task.type) &&

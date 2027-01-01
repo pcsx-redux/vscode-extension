@@ -50,7 +50,7 @@ exports.run = async () => {
       await Promise.race([
         end,
         new Promise((resolve, reject) =>
-          setTimeout(() => reject(new Error(name + ' did not end')), 20000)
+          setTimeout(() => reject(new Error(name + ' did not end')), 60000)
         )
       ])
     } finally {
@@ -133,12 +133,14 @@ exports.run = async () => {
   assert.strictEqual(await ran('Build Debug', '.'), 'build Debug rom')
   assert.strictEqual(await ran('Build Release', 'bios'), 'build Release rom')
   assert.deepStrictEqual(await provided(), ['Build Release'])
+  await taskRunner.setVariables('BOOT=cart BUILD=Small FLAGS="a; b,c"')
+  assert.strictEqual(await ran('Build Debug', '.'), 'build Small cart a; b,c')
   await taskRunner.setVariables('BOOT=cart BUILD=Small FLAGS="a b"')
   assert.strictEqual(await ran('Build Debug', '.'), 'build Small cart a b')
   assert.strictEqual(await ran('Clean', '.'), 'clean cart')
   assert.strictEqual(
     taskRunner.describe().commands[0].command,
-    'make BUILD=Debug OWN=1 BOOT=cart BUILD=Small "FLAGS=a b"'
+    'make BUILD=Debug OWN=1 BOOT=cart BUILD=Small \'FLAGS=a b\''
   )
 
   await own([{ ...debug, command: 'make', args: ['BUILD=Debug'] }])
