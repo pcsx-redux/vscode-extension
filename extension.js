@@ -179,11 +179,44 @@ class PSXDevPanel {
           case 'showReduxSettings':
             showReduxSettings()
             break
+          case 'getBuild':
+            this.updateBuild()
+            break
+          case 'setBuildVariables':
+            this._build(() => taskRunner.setVariables(message.variables))
+            break
+          case 'chooseMakeFolder':
+            this._build(() => taskRunner.chooseMakeFolder())
+            break
+          case 'build':
+            this._build(async () => {
+              await taskRunner.setVariables(message.variables)
+              await taskRunner.run(message.name)
+            })
+            break
         }
       },
       null,
       this._disposables
     )
+  }
+
+  updateBuild () {
+    this._panel.webview.postMessage({
+      command: 'build',
+      build: taskRunner.describe()
+    })
+  }
+
+  async _build (action) {
+    try {
+      await action()
+    } catch (err) {
+      vscode.window.showErrorMessage(err.message)
+      // Keep what was typed, so that it can be corrected.
+      return
+    }
+    if (PSXDevPanel.currentPanel === this) this.updateBuild()
   }
 
   dispose () {
@@ -231,6 +264,7 @@ class PSXDevPanel {
         <vscode-panels id="main-panels">
           <vscode-panel-tab id="welcome-tab">WELCOME</vscode-panel-tab>
           <vscode-panel-tab id="templates-tab">TEMPLATES</vscode-panel-tab>
+          <vscode-panel-tab id="build-tab">BUILD</vscode-panel-tab>
           <vscode-panel-tab id="tools-tab">TOOLS</vscode-panel-tab>
           <vscode-panel-view id="welcome-view">
             <div>
@@ -251,6 +285,7 @@ class PSXDevPanel {
               <p>Using this extension, you can install and maintain the necessary tools to develop PS1 software, and create projects based on templates. Click on the tabs above to get started. </p>
               <p>You can always use the commands in the Command Palette (Ctrl+Shift+P) to access this panel again. Search for the <b>PSX.Dev: Show panel</b> command.</p>
               <p><b>TEMPLATES</b> creates a new project, once its required tools are installed.</p>
+              <p><b>BUILD</b> builds the open project, with your own make variables if it needs some.</p>
               <p><b>TOOLS</b> installs what is missing; where it can't, see the <vscode-link href="https://github.com/pcsx-redux/nugget/blob/main/psyqo/GETTING_STARTED.md" target="_blank">installation instructions</vscode-link>.</p>
               <p>And finally, the <b>Refresh</b> button above will rescan the list of tools installed on your system.</p>
               <hr/>
@@ -266,6 +301,7 @@ class PSXDevPanel {
             </div>
           </vscode-panel-view>
           <vscode-panel-view id="templates-view"><vscode-progress-ring></vscode-progress-ring></vscode-panel-view>
+          <vscode-panel-view id="build-view"></vscode-panel-view>
           <vscode-panel-view id="tools-view"><vscode-progress-ring></vscode-progress-ring></vscode-panel-view>
         </vscode-panels>
         <script type="module" nonce="${nonce}" src="${scriptUri}"></script>
@@ -300,10 +336,17 @@ exports.activate = (context) => {
       if (event.affectsConfiguration('psxDev.reduxPath')) {
         tools.list.redux.installed = undefined
       }
+      if (
+        event.affectsConfiguration('psxDev') ||
+        event.affectsConfiguration('tasks')
+      ) {
+        PSXDevPanel.currentPanel?.updateBuild()
+      }
     })
   )
 
   globalState = context.globalState
+  taskRunner.activate(context)
   trackWalkthrough(context)
 
   context.subscriptions.push(
@@ -312,29 +355,23 @@ exports.activate = (context) => {
     })
   )
 
-  context.subscriptions.push(
-    vscode.commands.registerCommand('psxDev.buildDebug', () => {
-      taskRunner.run('Build Debug').catch((err) => {
-        vscode.window.showErrorMessage(err.message)
+  for (const [command, name] of [
+    ['psxDev.buildDebug', 'Build Debug'],
+    ['psxDev.buildRelease', 'Build Release'],
+    ['psxDev.clean', 'Clean']
+  ]) {
+    context.subscriptions.push(
+      vscode.commands.registerCommand(command, async () => {
+        try {
+          await taskRunner.run(name)
+          // The first build may have chosen the folder.
+          PSXDevPanel.currentPanel?.updateBuild()
+        } catch (err) {
+          vscode.window.showErrorMessage(err.message)
+        }
       })
-    })
-  )
-
-  context.subscriptions.push(
-    vscode.commands.registerCommand('psxDev.buildRelease', () => {
-      taskRunner.run('Build Release').catch((err) => {
-        vscode.window.showErrorMessage(err.message)
-      })
-    })
-  )
-
-  context.subscriptions.push(
-    vscode.commands.registerCommand('psxDev.clean', () => {
-      taskRunner.run('Clean').catch((err) => {
-        vscode.window.showErrorMessage(err.message)
-      })
-    })
-  )
+    )
+  }
 
   context.subscriptions.push(
     vscode.commands.registerCommand('psxDev.launchRedux', () => {

@@ -1,5 +1,9 @@
 # Changelog
 
+- 0.10.0
+  - Build Debug, Build Release and Clean work in a project without tasks of these names, such as OpenBIOS: they run `make` in the project's folder, or in one you choose.
+  - A BUILD tab on the panel, with these three buttons and a line of your own build variables, such as `BOOT=cart PACK_SHELL=true`. The line goes on make's command line and stays with the project until you change it; the tab shows the commands as they will run.
+  - A project can offer sets of variables by name in its `.vscode/settings.json`, with `psxDev.buildVariableSets`.
 - 0.9.1
   - A `psxDev.reduxPath` setting: Launch PCSX-Redux starts your own copy and downloads nothing.
 - 0.9.0

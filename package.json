@@ -2,7 +2,7 @@
   "name": "psx-dev",
   "displayName": "PSX.Dev",
   "description": "Write PlayStation 1 programs: installs the compiler and emulator, creates projects, builds and debugs them.",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "icon": "images/icon.png",
   "engines": {
     "vscode": "^1.82.0"
@@ -18,7 +18,9 @@
       "restrictedConfigurations": [
         "psxDev.xmakePath",
         "psxDev.toolchainPath",
-        "psxDev.reduxPath"
+        "psxDev.reduxPath",
+        "psxDev.makeFolder",
+        "psxDev.buildVariableSets"
       ]
     }
   },
@@ -55,9 +57,43 @@
           "type": "string",
           "default": "",
           "description": "Full path to your own PCSX-Redux: the program, or on macOS the .app. Launch PCSX-Redux starts that one and downloads nothing. Left empty, it downloads a copy the first time and starts that."
+        },
+        "psxDev.makeFolder": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "Folder in which Build Debug, Build Release and Clean run `make`, from the project's own folder, for a project without tasks of these names. Left empty, it is the project's own folder if that has a Makefile; otherwise the first build asks. A folder chosen in the PSX.Dev panel goes before this one."
+        },
+        "psxDev.buildVariableSets": {
+          "type": "object",
+          "default": {},
+          "scope": "resource",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "markdownDescription": "Sets of build variables that the PSX.Dev panel offers by name for this project, such as `{ \"Cart\": \"BOOT=cart PACK_SHELL=true\" }`. The one in use is chosen in the panel's BUILD tab."
         }
       }
     },
+    "taskDefinitions": [
+      {
+        "type": "psxDev",
+        "required": [
+          "task"
+        ],
+        "properties": {
+          "task": {
+            "type": "string",
+            "enum": [
+              "Build Debug",
+              "Build Release",
+              "Clean"
+            ],
+            "description": "Which of the PSX.Dev build commands to run."
+          }
+        }
+      }
+    ],
     "walkthroughs": [
       {
         "id": "psxDev",
