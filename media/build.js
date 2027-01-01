@@ -27,8 +27,10 @@ function row(id, ...content) {
 // arrives in between waits.
 let pressed = false
 let waiting
-// The field, and the line it was given.
-let shown
+// The field stays the same one, as somebody may be typing in it, and only gets
+// another line when that line has changed.
+let field
+let given
 document.addEventListener('pointerdown', () => {
   pressed = true
 })
@@ -49,7 +51,8 @@ export function render(container, state, post) {
     return
   }
   waiting = undefined
-  const focused = document.activeElement?.id === 'build-variables'
+  const focused = field !== undefined && document.activeElement === field
+  const { selectionStart, selectionEnd } = (focused && field.control) || {}
   container.replaceChildren()
   const view = element('div')
   container.append(view)
@@ -58,20 +61,21 @@ export function render(container, state, post) {
     return
   }
 
-  // An update that isn't about the line leaves what is being typed.
-  const draft = shown?.variables === state.variables
-  const field = element('vscode-text-field', 'Build variables', {
-    id: 'build-variables',
-    placeholder: 'NAME=value OTHER=value',
-    value: draft ? shown.field.value : state.variables,
-    size: 60
-  })
-  shown = { field, variables: state.variables }
+  if (!field) {
+    field = element('vscode-text-field', 'Build variables', {
+      id: 'build-variables',
+      placeholder: 'NAME=value OTHER=value',
+      size: 60
+    })
+    field.addEventListener('change', () =>
+      post({ command: 'setBuildVariables', variables: field.value })
+    )
+  }
+  if (given !== state.variables) field.value = given = state.variables
   const save = (variables) => {
     field.value = variables
     post({ command: 'setBuildVariables', variables })
   }
-  field.addEventListener('change', () => save(field.value))
 
   view.append(element('h2', 'Build ' + state.project))
   for (const { name } of state.commands) {
@@ -152,5 +156,8 @@ export function render(container, state, post) {
       )
     )
   }
-  if (focused) field.focus()
+  if (focused) {
+    field.focus()
+    field.control.setSelectionRange(selectionStart, selectionEnd)
+  }
 }
