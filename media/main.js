@@ -7,6 +7,7 @@ import {
   allComponents
 } from '../node_modules/@vscode/webview-ui-toolkit/dist/toolkit.min.js'
 import { render as renderPicker } from './pick.js'
+import { render as renderBuild } from './build.js'
 ;(function () {
   provideVSCodeDesignSystem().register(allComponents)
   const vscode = acquireVsCodeApi()
@@ -60,6 +61,13 @@ import { render as renderPicker } from './pick.js'
         break
       case 'projectDirectory':
         document.getElementById('project-path').value = message.path
+        break
+      case 'build':
+        renderBuild(
+          document.getElementById('build-view'),
+          message.build,
+          (reply) => vscode.postMessage(reply)
+        )
         break
       case 'templates':
         {
@@ -328,6 +336,7 @@ import { render as renderPicker } from './pick.js'
     })
     vscode.postMessage({ command: 'refreshTools' })
     vscode.postMessage({ command: 'getTemplates' })
+    vscode.postMessage({ command: 'getBuild' })
     document
       .getElementById('show-redux-settings')
       .addEventListener('click', () => {

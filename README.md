@@ -24,6 +24,33 @@ The same steps are in VS Code's walkthrough: run `Welcome: Open Walkthrough` and
 - [tools.psx.dev](https://tools.psx.dev), tools that run in your browser.
 - [PSX.Dev](https://psx.dev/) and the [Discord server](https://discord.gg/QByKPpH).
 
+## Building other projects
+
+The BUILD tab of the panel builds the project you have open, also one that the extension didn't create. `Build Debug`, `Build Release` and `Clean` run the project's own tasks of these names if it has them, and `make` if it doesn't. If the Makefile isn't in the project's own folder, the first build asks where it is.
+
+Many projects have make variables of their own. Write them on the tab's line, as you would after `make`:
+
+```
+BOOT=cart PACK_SHELL=true
+```
+
+The line is added to make's command line until you change it, and the tab shows the commands that will run. A `BUILD=` on it replaces the one of the button. A project can offer sets of variables to choose from, in its `.vscode/settings.json`:
+
+```json
+{
+  "psxDev.makeFolder": "openbios",
+  "psxDev.buildVariableSets": {
+    "Cart": "BOOT=cart PACK_SHELL=true",
+    "Fast boot": "BOOT_MODE=fast"
+  }
+}
+```
+
+Two limits:
+
+- The variables are for make. xmake keeps its own: `xmake f --name=value`, once in a terminal, holds until you build for another mode. CMake projects have their presets.
+- If the project has a `tasks.json`, **Run Build Task** (Ctrl+Shift+B) runs it as it is written, without your variables.
+
 ## Installing
 
 Besides the Visual Studio Marketplace, the extension is published on [Open VSX](https://open-vsx.org/extension/grumpycoders/psx-dev) for VSCodium, Cursor and other editors based on VS Code, and each release's `.vsix` is attached to the [GitHub releases](https://github.com/pcsx-redux/vscode-extension/releases), to install with **Extensions: Install from VSIX...**.
