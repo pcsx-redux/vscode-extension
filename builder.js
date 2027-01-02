@@ -281,8 +281,12 @@ let current
 async function build (project, configuration, steps, token) {
   if (current) throw new Error('Another build is still running.')
   const run = new CapturedRun(
-    // Messages in English, which is what gets looked for in them.
-    steps.map((step) => ({ ...step, env: { LC_ALL: 'C', ...step.env } }))
+    // Messages in English, which is what gets looked for in them, and make says
+    // which folder it is in, which the one of macOS doesn't on its own.
+    steps.map((step) => ({
+      ...step,
+      env: { LC_ALL: 'C', MAKEFLAGS: process.env.MAKEFLAGS || 'w', ...step.env }
+    }))
   )
   current = run
   const cancelled = token?.onCancellationRequested(() => run.kill())
