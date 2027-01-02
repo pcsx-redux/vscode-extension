@@ -1,0 +1,329 @@
+'use strict'
+
+// The tools that an agent in the chat can call. Their names, descriptions and
+// parameters are in package.json, under languageModelTools.
+
+const vscode = require('vscode')
+const fs = require('node:fs')
+const path = require('node:path')
+const builder = require('./builder.js')
+const pcsxRedux = require('./pcsx-redux.js')
+const templates = require('./templates.js')
+const tools = require('./tools.js')
+const { CapturedRun } = require('./capture.js')
+
+// A model reads all of an answer, so a long output is cut to its end.
+const outputLimit = 12000
+const messageLimit = 30
+
+// The PCSX-Redux that the tools started, and how far its output was read.
+let redux
+
+function tail (text, limit = outputLimit) {
+  if (text.length <= limit) return text
+  const cut = text.slice(-limit)
+  return `(The first ${text.length - limit} characters are left out.)\n${cut}`
+}
+
+const toolNames = (names) => names.map((name) => tools.list[name].name).join(', ')
+
+const howToInstall =
+  'The user can install what is missing in the TOOLS tab of the PSX.Dev panel (command "PSX.Dev: Show panel").'
+
+function requireTrust () {
+  if (!vscode.workspace.isTrusted) {
+    throw new Error(
+      'This window is in Restricted Mode. Ask the user to trust its folder first (command "Workspaces: Manage Workspace Trust").'
+    )
+  }
+}
+
+function absolute (file, what) {
+  if (!path.isAbsolute(file)) {
+    throw new Error(`"${what}" has to be an absolute path, which ${file} is not.`)
+  }
+  return path.normalize(file)
+}
+
+// What is asked before a tool runs. The values come from a model, so they are
+// shown as they are, and not as markdown.
+function confirm (title, text, lines, language = 'text') {
+  const message = new vscode.MarkdownString(text)
+  message.appendCodeblock(lines.join('\n'), language)
+  return { title, message }
+}
+
+const listTemplates = {
+  prepareInvocation: () => ({
+    invocationMessage: 'Listing the PlayStation 1 templates'
+  }),
+  invoke: async () => {
+    const all = Object.entries(templates.list)
+    const missing = await tools.missing([
+      ...new Set(all.flatMap(([, template]) => template.requiredTools))
+    ])
+    const lines = [
+      'Not sure which one? psyqo_cube is a small 3D program and psyqo_sprite a small 2D game, both in C++ with the PSYQo library.'
+    ]
+    for (const [category, { description }] of Object.entries(templates.categories)) {
+      lines.push('', `## ${category}`, description, '')
+      for (const [id, template] of all) {
+        if (template.category !== category) continue
+        const needs = template.requiredTools.filter((name) => missing.includes(name))
+        lines.push(
+          `- ${id}: ${template.name}. ${template.description}` +
+            (needs.length > 0 ? ` (missing: ${toolNames(needs)})` : '')
+        )
+      }
+    }
+    lines.push(
+      '',
+      missing.length > 0
+        ? `A template can't be created while a tool it needs is missing. ${howToInstall}`
+        : 'Every tool that the templates need is installed.'
+    )
+    return lines.join('\n')
+  }
+}
+
+const createProject = {
+  prepareInvocation: ({ template, name, directory }) => ({
+    invocationMessage: `Creating the project ${name}`,
+    confirmationMessages: confirm(
+      'Create a PlayStation 1 project?',
+      `From the template "${templates.list[template]?.name ?? template}", with the libraries it needs downloaded from GitHub, in this new folder:`,
+      [path.join(directory, name)]
+    )
+  }),
+  invoke: async ({ template, name, directory }) => {
+    requireTrust()
+    const parent = absolute(directory, 'directory')
+    const entry = Object.hasOwn(templates.list, template) && templates.list[template]
+    if (!entry) {
+      throw new Error(
+        `There is no template "${template}". psxdev_list_templates returns the ids.`
+      )
+    }
+    const missing = await tools.missing(entry.requiredTools)
+    if (missing.length > 0) {
+      throw new Error(`Not installed: ${toolNames(missing)}. ${howToInstall}`)
+    }
+    const folder = await templates.createProjectFromTemplate(tools.list, {
+      template,
+      name,
+      path: parent,
+      allowEmpty: true
+    })
+    const files = fs
+      .readdirSync(folder, { withFileTypes: true })
+      .filter((file) => file.name !== '.git')
+      .map((file) => file.name + (file.isDirectory() ? '/' : ''))
+    return [
+      `Created ${folder} from ${template}.`,
+      `In it: ${files.join(', ')}`,
+      `Documentation: ${entry.url}`,
+      `More examples: ${entry.examples}`,
+      `Next: psxdev_build with "project": ${JSON.stringify(folder)}.`
+    ].join('\n')
+  }
+}
+
+function listMessages (title, messages) {
+  if (messages.length === 0) return []
+  const lines = ['', `${title} (${messages.length}):`, ...messages.slice(0, messageLimit)]
+  if (messages.length > messageLimit) {
+    lines.push(`and ${messages.length - messageLimit} more`)
+  }
+  return lines
+}
+
+const build = {
+  prepareInvocation: ({ project, configuration = 'debug' }) => {
+    const folder = builder.resolveProject(project)
+    const steps = builder.buildSteps(folder, configuration)
+    return {
+      invocationMessage: `Building ${path.basename(folder)} (${configuration})`,
+      confirmationMessages: confirm(
+        'Build this PlayStation 1 project?',
+        `In ${steps.at(-1).cwd}, this runs:`,
+        steps.map(({ text }) => text),
+        'sh'
+      )
+    }
+  },
+  invoke: async ({ project, configuration = 'debug' }, token) => {
+    requireTrust()
+    const folder = builder.resolveProject(project)
+    const result = await builder.build(folder, configuration, token)
+    const commands = result.steps.map(({ text }) => text).join('; ')
+    const ran = `Ran in ${result.steps.at(-1).cwd}: ${commands}`
+    if (result.exitCode < 0) {
+      throw new Error('The build was stopped before its end.')
+    }
+    if (result.exitCode === 0) {
+      return [
+        'The build succeeded.',
+        ran,
+        result.programs.length > 0
+          ? `Programs, newest first: ${result.programs.slice(0, 5).join(', ')}`
+          : 'No .ps-exe, .psexe or .elf file was found in the project.',
+        ...(result.discs.length > 0
+          ? [`Disc images: ${result.discs.slice(0, 5).join(', ')}`]
+          : []),
+        ...(result.warnings.length > 0
+          ? listMessages('Warnings', result.warnings)
+          : ['No warnings.'])
+      ].join('\n')
+    }
+    const missing = await tools.missing([
+      'toolchain',
+      ...['make', 'cmake', 'xmake'].filter((name) =>
+        result.steps.some(({ text }) => text.includes(name))
+      )
+    ])
+    return [
+      `The build failed, with exit code ${result.exitCode}.`,
+      ran,
+      ...(missing.length > 0
+        ? [`Not installed: ${toolNames(missing)}. ${howToInstall}`]
+        : []),
+      ...(result.errors.length > 0
+        ? listMessages('Errors', result.errors)
+        : ['', 'No line of the output looks like an error of the compiler or the linker.']),
+      ...listMessages('Warnings', result.warnings),
+      '',
+      'End of the output:',
+      tail(result.output, 6000)
+    ].join('\n')
+  }
+}
+
+function wait (run, seconds, token) {
+  const milliseconds = Math.min(Math.max(Number(seconds) || 0, 0), 60) * 1000
+  return new Promise((resolve) => {
+    const cancelled = token?.onCancellationRequested(() => done())
+    const timer = setTimeout(() => done(), milliseconds)
+    const done = () => {
+      clearTimeout(timer)
+      cancelled?.dispose()
+      resolve()
+    }
+    run.done.then(done)
+  })
+}
+
+function readRedux (fromStart) {
+  const { run, program } = redux
+  const text = run.since(fromStart ? 0 : redux.read)
+  redux.read = run.length
+  const state = run.running
+    ? `PCSX-Redux is running ${program}.`
+    : run.exitCode < 0
+      ? `PCSX-Redux was closed. It ran ${program}.`
+      : `PCSX-Redux has ended with exit code ${run.exitCode}. It ran ${program}.`
+  if (text.trim() === '') {
+    return `${state}\nNothing ${fromStart ? 'was' : 'new was'} printed.`
+  }
+  return `${state}\nOutput:\n${tail(text)}`
+}
+
+// Which program to start, and which disc is in the drive.
+function whatToRun ({ project, executable, disc }) {
+  let folder
+  try {
+    folder = builder.resolveProject(project)
+  } catch (error) {
+    // Paths are enough, if they were given.
+    if (project || !(executable || disc)) throw error
+  }
+  const existing = (file, what) => {
+    const full = absolute(file, what)
+    if (!fs.existsSync(full)) throw new Error(`There is no ${full}.`)
+    return full
+  }
+  const image = disc && existing(disc, 'disc')
+  let program = executable && existing(executable, 'executable')
+  if (!program && !image) {
+    program = builder.findOutputs(folder).programs[0]
+    if (!program) {
+      throw new Error(
+        `There is no built program in ${folder}. Build it first, with psxdev_build.`
+      )
+    }
+  }
+  return { folder, program, image }
+}
+
+const runInRedux = {
+  prepareInvocation: (input) => {
+    const { program, image } = whatToRun(input)
+    return {
+      invocationMessage: 'Starting PCSX-Redux',
+      confirmationMessages: confirm(
+        'Start PCSX-Redux?',
+        'The PlayStation 1 emulator opens in a window of its own' +
+          (redux?.run.running ? ', in place of the one that is running' : '') +
+          ', with:',
+        [program, image].filter(Boolean)
+      )
+    }
+  },
+  invoke: async (input, token) => {
+    requireTrust()
+    const { folder, program, image } = whatToRun(input)
+    if ((await tools.missing(['redux'])).length > 0) {
+      throw new Error(`PCSX-Redux isn't installed. ${howToInstall}`)
+    }
+    const { program: command, args, cwd } = await pcsxRedux.launchCommand(folder)
+    if (image) args.push('-iso', image)
+    if (program) args.push('-loadexe', program)
+    args.push('-run')
+    if (redux?.run.running) {
+      redux.run.kill()
+      await redux.run.done
+    }
+    const run = new CapturedRun([{ command, args, cwd, text: 'PCSX-Redux' }])
+    redux = { run, program: program ?? image, read: 0 }
+    vscode.window.createTerminal({ name: 'PCSX-Redux', pty: run.terminal }).show(true)
+    await wait(run, input.waitSeconds ?? 5, token)
+    return readRedux()
+  }
+}
+
+const readReduxOutput = {
+  prepareInvocation: () => ({
+    invocationMessage: 'Reading the output of PCSX-Redux'
+  }),
+  invoke: async ({ waitSeconds = 0, fromStart = false }, token) => {
+    if (!redux) {
+      throw new Error(
+        'psxdev_run_in_redux has not started PCSX-Redux yet. The output of one that the user started is in its terminal, and can\'t be read here.'
+      )
+    }
+    await wait(redux.run, waitSeconds, token)
+    return readRedux(fromStart)
+  }
+}
+
+exports.activate = (context) => {
+  // VS Code has this since 1.95. Other editors based on it may not.
+  if (typeof vscode.lm?.registerTool !== 'function') return
+  for (const [name, tool] of Object.entries({
+    psxdev_list_templates: listTemplates,
+    psxdev_create_project: createProject,
+    psxdev_build: build,
+    psxdev_run_in_redux: runInRedux,
+    psxdev_read_redux_output: readReduxOutput
+  })) {
+    context.subscriptions.push(
+      vscode.lm.registerTool(name, {
+        prepareInvocation: ({ input }) => tool.prepareInvocation(input ?? {}),
+        invoke: async ({ input }, token) =>
+          new vscode.LanguageModelToolResult([
+            new vscode.LanguageModelTextPart(await tool.invoke(input ?? {}, token))
+          ])
+      })
+    )
+  }
+  context.subscriptions.push({ dispose: () => redux?.run.kill() })
+}

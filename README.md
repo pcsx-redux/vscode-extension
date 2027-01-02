@@ -51,6 +51,12 @@ Two limits:
 - The variables are for make. xmake keeps its own: `xmake f --name=value`, once in a terminal, holds until you build for another mode. CMake projects have their presets.
 - If the project has a `tasks.json`, **Run Build Task** (Ctrl+Shift+B) runs it as it is written, without your variables.
 
+## In the chat
+
+In VS Code 1.95 or newer, an agent in the chat can use the extension too. It can list the templates, create a project, build it and get the compiler's errors back with their file and line, start the program in PCSX-Redux and read what it prints. Ask it, or name a tool with `#`: `#psxTemplates`, `#psxCreate`, `#psxBuild`, `#psxRun`, `#psxOutput`.
+
+Creating a project, building and starting PCSX-Redux ask you first, and show what will run. The tools don't install anything: what is missing is installed from the TOOLS tab. In editors without this part of VS Code's API, the extension works as before.
+
 ## Installing
 
 Besides the Visual Studio Marketplace, the extension is published on [Open VSX](https://open-vsx.org/extension/grumpycoders/psx-dev) for VSCodium, Cursor and other editors based on VS Code, and each release's `.vsix` is attached to the [GitHub releases](https://github.com/pcsx-redux/vscode-extension/releases), to install with **Extensions: Install from VSIX...**.

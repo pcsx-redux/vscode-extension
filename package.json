@@ -75,6 +75,163 @@
         }
       }
     },
+    "languageModelTools": [
+      {
+        "name": "psxdev_list_templates",
+        "toolReferenceName": "psxTemplates",
+        "displayName": "List PlayStation 1 templates",
+        "userDescription": "Lists the PlayStation 1 projects that can be created.",
+        "modelDescription": "Lists the templates for new PlayStation 1 (PS1, PSX) programs in C or C++. Call it before psxdev_create_project, which takes one of the returned ids. Returns every template by category, as 'id: name. What it is.', and which tools it still needs on this computer. The list is never empty. It changes nothing.",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(list-unordered)",
+        "tags": [
+          "playstation",
+          "ps1",
+          "psx"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "psxdev_create_project",
+        "toolReferenceName": "psxCreate",
+        "displayName": "Create a PlayStation 1 project",
+        "userDescription": "Creates a PlayStation 1 project from a template.",
+        "modelDescription": "Creates a PlayStation 1 project from a template: source code that already builds and runs, the libraries it needs as git submodules, and build files. Use it instead of writing a PS1 project from nothing, as the linker script, startup code and compiler flags are hard to get right. Needs internet access and can take some minutes. Returns the folder and its files. It doesn't open the folder in VS Code: give the folder as \"project\" to psxdev_build and psxdev_run_in_redux, or tell the user to open it, which reloads the window and ends the conversation in it. Fails if a tool is missing, and says which.",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(new-folder)",
+        "tags": [
+          "playstation",
+          "ps1",
+          "psx"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "template": {
+              "type": "string",
+              "description": "An id from psxdev_list_templates, such as psyqo_cube."
+            },
+            "name": {
+              "type": "string",
+              "description": "Name of the project and of its folder. Only letters, digits, - and _."
+            },
+            "directory": {
+              "type": "string",
+              "description": "Absolute path of the folder to create the project's folder in. No spaces anywhere in it. To fill an empty folder that is open in VS Code, give its parent here and its own name in \"name\"."
+            }
+          },
+          "required": [
+            "template",
+            "name",
+            "directory"
+          ]
+        }
+      },
+      {
+        "name": "psxdev_build",
+        "toolReferenceName": "psxBuild",
+        "displayName": "Build a PlayStation 1 project",
+        "userDescription": "Builds a PlayStation 1 project and returns the compiler's errors.",
+        "modelDescription": "Builds a PlayStation 1 project with its own build commands (make, xmake or CMake) and waits for the end. Call it after changing the source, and before psxdev_run_in_redux. Returns whether the build succeeded, the errors and warnings as 'file:line:column: error: message' with absolute paths, the end of the build's output if it failed, and the paths of the built program (.ps-exe or .psexe, the PlayStation's executable format) and disc images (.cue). A success without warnings says 'No warnings'; that can also mean that nothing had changed and nothing was compiled.",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(tools)",
+        "tags": [
+          "playstation",
+          "ps1",
+          "psx"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "Absolute path of the project's folder, the one with its Makefile, xmake.lua or CMakeLists.txt. Leave it out for the folder that is open in VS Code."
+            },
+            "configuration": {
+              "type": "string",
+              "enum": [
+                "debug",
+                "release"
+              ],
+              "default": "debug",
+              "description": "debug (the default) is for finding bugs. release is faster and smaller."
+            }
+          }
+        }
+      },
+      {
+        "name": "psxdev_run_in_redux",
+        "toolReferenceName": "psxRun",
+        "displayName": "Run a program in PCSX-Redux",
+        "userDescription": "Starts a PlayStation 1 program in the PCSX-Redux emulator.",
+        "modelDescription": "Starts a built PlayStation 1 program in PCSX-Redux, a PlayStation 1 emulator with a window of its own, and returns what it printed in the first seconds. Build first: this runs the last build. One started earlier by this tool is closed. The program keeps running afterwards; get the rest of its output with psxdev_read_redux_output. The output is the emulator's log: what the program prints with printf or ramsyscall_printf, and messages of the BIOS and the emulator, such as exceptions. It says nothing about what is on screen. Fails if PCSX-Redux isn't installed, or if there is no built program.",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(play)",
+        "tags": [
+          "playstation",
+          "ps1",
+          "psx"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "Absolute path of the project's folder, the one with its Makefile, xmake.lua or CMakeLists.txt. Leave it out for the folder that is open in VS Code."
+            },
+            "executable": {
+              "type": "string",
+              "description": "Absolute path of the program to start: .ps-exe, .psexe, .exe or .elf. Leave it out for the newest one that was built in the project, unless \"disc\" is given."
+            },
+            "disc": {
+              "type": "string",
+              "description": "Absolute path of a disc image (.cue) to put in the drive, for a program that reads files or music from the disc. Without \"executable\" the console boots from it."
+            },
+            "waitSeconds": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60,
+              "default": 5,
+              "description": "How long to collect output before returning, in seconds."
+            }
+          }
+        }
+      },
+      {
+        "name": "psxdev_read_redux_output",
+        "toolReferenceName": "psxOutput",
+        "displayName": "Read the output of PCSX-Redux",
+        "userDescription": "Reads what the running PlayStation 1 program has printed.",
+        "modelDescription": "Returns what was printed since the last call by the program that psxdev_run_in_redux started, and whether the emulator is still running. An empty answer is normal: many programs only draw, and print nothing. It doesn't mean that the program works, nor that it crashed. Add a printf to the program to learn more. Only for the emulator that psxdev_run_in_redux started, not one that the user started.",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(output)",
+        "tags": [
+          "playstation",
+          "ps1",
+          "psx"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "waitSeconds": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60,
+              "default": 0,
+              "description": "How long to wait for more output before returning, in seconds."
+            },
+            "fromStart": {
+              "type": "boolean",
+              "default": false,
+              "description": "true returns the output from the start of the program again, instead of only what is new."
+            }
+          }
+        }
+      }
+    ],
     "taskDefinitions": [
       {
         "type": "psxDev",

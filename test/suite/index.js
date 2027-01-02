@@ -3,6 +3,7 @@
 const assert = require('node:assert')
 const vscode = require('vscode')
 const build = require('./build.js')
+const lmTools = require('./lmtools.js')
 
 exports.run = async () => {
   const extension = vscode.extensions.getExtension('grumpycoders.psx-dev')
@@ -13,5 +14,6 @@ exports.run = async () => {
   assert.ok(commands.includes('psxDev.showPanel'), 'psxDev.showPanel is not registered')
   await vscode.commands.executeCommand('psxDev.showPanel')
   await build.run()
-  console.log('PSXDEV_TEST_OK vscode ' + vscode.version + ' node ' + process.versions.node)
+  const tools = await lmTools.run(extension)
+  console.log('PSXDEV_TEST_OK vscode ' + vscode.version + (tools ? ' with' : ' without') + ' tools' + ' node ' + process.versions.node)
 }

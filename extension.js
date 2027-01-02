@@ -8,6 +8,7 @@ const pcsxRedux = require('./pcsx-redux.js')
 const templates = require('./templates.js')
 const os = require('node:os')
 const taskRunner = require('./taskrunner.js')
+const lmTools = require('./lmtools.js')
 const util = require('node:util')
 const openExplorer = util.promisify(require('open-file-explorer'))
 const terminal = require('./terminal.js')
@@ -347,6 +348,7 @@ exports.activate = (context) => {
 
   globalState = context.globalState
   taskRunner.activate(context)
+  lmTools.activate(context)
   trackWalkthrough(context)
 
   context.subscriptions.push(

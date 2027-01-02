@@ -201,7 +201,9 @@ exports.install = async () => {
   }
 }
 
-exports.launch = async () => {
+// How to start PCSX-Redux on a project: the program, its arguments and the folder
+// to start it in.
+async function launchCommand (project) {
   const configured = configuredPath()
   const program = configured ? programInBundle(configured) : binaryPath()
   if (configured && !(await checkLocalFile(program))) {
@@ -218,15 +220,10 @@ exports.launch = async () => {
   ).fsPath
   await fs.mkdirp(settingsPath)
   const pcdrvOpts = []
-  const workspace = vscode.workspace.workspaceFolders
-  if (workspace) {
-    pcdrvOpts.push('-pcdrv')
-    pcdrvOpts.push('-pcdrvbase')
-    pcdrvOpts.push(workspace[0].uri.fsPath)
-  }
-  return terminal.run(
+  if (project) pcdrvOpts.push('-pcdrv', '-pcdrvbase', project)
+  return {
     program,
-    [
+    args: [
       '-stdout',
       '-lua_stdout',
       '-interpreter',
@@ -237,8 +234,17 @@ exports.launch = async () => {
       '-noupdate',
       ...pcdrvOpts
     ],
-    { name: 'PCSX-Redux', cwd: workspace ? workspace[0].uri.fsPath : settingsPath }
+    cwd: project || settingsPath
+  }
+}
+
+exports.launchCommand = launchCommand
+
+exports.launch = async () => {
+  const { program, args, cwd } = await launchCommand(
+    vscode.workspace.workspaceFolders?.[0].uri.fsPath
   )
+  return terminal.run(program, args, { name: 'PCSX-Redux', cwd })
 }
 
 exports.setGlobalStorageUri = (uri) => {
