@@ -10,6 +10,7 @@ const os = require('node:os')
 const path = require('node:path')
 const vscode = require('vscode')
 const which = require('which')
+const templates = require('../../templates.js')
 
 const names = [
   'psxdev_list_templates',
@@ -26,14 +27,77 @@ echo "second line"
 sleep 60
 `
 
-async function call (name, input = {}) {
+async function call (name, input = {}, token = undefined) {
   const result = await vscode.lm.invokeTool(name, {
     input,
     toolInvocationToken: undefined
-  })
+  }, token)
   const text = result.content.map((part) => part.value).join('')
   console.log(`--- ${name} ${JSON.stringify(input)}\n${text}`)
   return text
+}
+
+// The tasks of a project that isn't open, which VS Code doesn't run for us.
+async function buildTasks ({ folder, node }) {
+  const project = path.join(folder, 'tasks')
+  fs.mkdirSync(path.join(project, '.vscode'), { recursive: true })
+  fs.mkdirSync(path.join(project, 'first'))
+  fs.writeFileSync(path.join(project, 'first', 'a.c'), '')
+  fs.writeFileSync(path.join(project, 'a.c'), '')
+  fs.writeFileSync(
+    path.join(project, 'print.js'),
+    'console.log(process.argv.slice(2).join("|"))\nprocess.exit(Number(process.env.CODE))\n'
+  )
+  const print = '${workspaceFolder}/print.js'
+  const write = (tasks) =>
+    fs.writeFileSync(
+      path.join(project, '.vscode', 'tasks.json'),
+      `{ // as people write it\n "tasks": ${JSON.stringify(tasks)}, /* and, } */ }`
+    )
+  const first = {
+    label: 'First',
+    type: 'process',
+    command: node,
+    args: [print, 'a.c:1:2: error: in the first'],
+    options: { cwd: '${workspaceFolder}/first', env: { CODE: '3' } }
+  }
+  const debug = { label: 'Build Debug', dependsOn: 'First' }
+  write([first, debug])
+  const failed = await call('psxdev_build', { project })
+  assert.match(failed, /^The build failed, with exit code 3/)
+  const place = path.join(project, 'first', 'a.c') + ':1:2: error: in the first'
+  assert.ok(failed.includes('Errors (1):\n' + place), 'folder of the first step')
+
+  // Arguments with spaces and an apostrophe, for the shell.
+  write([{ ...first, label: 'Build Debug', type: 'shell', args: [print, "a b|it's"] }])
+  assert.match(
+    await call('psxdev_build', { project }),
+    /End of the output:\na b\|it's\n/
+  )
+
+  for (const [task, error] of [
+    [{ ...first, isBackground: true }, /background/],
+    [{ ...first, type: 'npm' }, /of the type npm/],
+    [{ ...first, options: { shell: { executable: 'sh' } } }, /a shell of its own/],
+    [{ dependsOn: ['First', 'First'] }, /at the same time/],
+    [{ dependsOn: ['Build Debug'] }, /no usable task/]
+  ]) {
+    write([first, { ...task, label: 'Build Debug' }])
+    await assert.rejects(call('psxdev_build', { project }), error)
+  }
+  fs.writeFileSync(path.join(project, '.vscode', 'tasks.json'), '{ "tasks": [')
+  await assert.rejects(call('psxdev_build', { project }), /tasks\.json can't be read/)
+
+  // Stopping a build whose first process has ended, and left another one.
+  if (process.platform === 'win32') return
+  write([{ label: 'Build Debug', type: 'shell', command: 'sleep 50 & echo started' }])
+  const source = new vscode.CancellationTokenSource()
+  setTimeout(() => source.cancel(), 2000)
+  const before = Date.now()
+  await assert.rejects(call('psxdev_build', { project }, source.token))
+  assert.ok(Date.now() - before < 20000, 'the build was not stopped')
+  write([{ ...first, label: 'Build Debug', options: { env: { CODE: '0' } } }])
+  assert.match(await call('psxdev_build', { project }), /^The build succeeded/)
 }
 
 exports.run = async (extension) => {
@@ -101,6 +165,28 @@ exports.run = async (extension) => {
       await assert.rejects(call('psxdev_create_project', input), error)
     }
 
+    // What a failure leaves of the folder: nothing, or what was there before it.
+    templates.list.broken = {
+      requiredTools: [],
+      create: async (target) => {
+        fs.writeFileSync(path.join(target, 'notes.txt'), '')
+        throw new Error('No luck.')
+      }
+    }
+    try {
+      const input = { template: 'broken', name: 'broken', directory: folder }
+      await assert.rejects(call('psxdev_create_project', input), /No luck\.$/)
+      assert.ok(!fs.existsSync(path.join(folder, 'broken')))
+      fs.mkdirSync(path.join(folder, 'broken'))
+      await assert.rejects(
+        call('psxdev_create_project', input),
+        /No luck\. .* was there before/
+      )
+      assert.ok(fs.existsSync(path.join(folder, 'broken', 'notes.txt')))
+    } finally {
+      delete templates.list.broken
+    }
+
     // A build that works, one that doesn't compile, and one that can't start.
     const project = path.join(folder, 'project')
     const source = path.join(project, 'src', 'main.c')
@@ -129,6 +215,8 @@ exports.run = async (extension) => {
       call('psxdev_build', { project: bin }),
       /has no Makefile/
     )
+
+    await buildTasks({ folder, node })
 
     // The emulator: none, one that ends at once, and one that keeps printing.
     await assert.rejects(call('psxdev_read_redux_output'), /has not started/)

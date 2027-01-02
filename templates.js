@@ -1316,8 +1316,15 @@ exports.createProjectFromTemplate = async function (tools, options) {
     })
     .catch(async (err) => {
       progressResolver()
-      // A half project would only stand in the way of the next try.
-      await (created ? fs.remove(fullPath) : fs.emptyDir(fullPath)).catch(() => {})
+      // A half project would only stand in the way of the next try. But what was
+      // put in a folder that was there before may be somebody else's.
+      if (created) {
+        await fs.remove(fullPath).catch(() => {})
+      } else {
+        err = new Error(
+          `${err?.message ?? 'Creating the project failed.'} ${fullPath} was there before, so what is in it now is left there. It has to be empty for another try.`
+        )
+      }
       rejecter(err)
     })
   return ret

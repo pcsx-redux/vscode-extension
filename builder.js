@@ -45,11 +45,15 @@ function readJson (project, name) {
   } catch {
     return undefined
   }
+  // VS Code takes comments and trailing commas in these files.
+  const string = '"(?:\\\\.|[^"\\\\])*"'
+  const plain = text
+    .replace(new RegExp(`(${string})|//.*|/\\*[^]*?\\*/`, 'g'), '$1')
+    .replace(new RegExp(`(${string})|,(?=\\s*[}\\]])`, 'g'), '$1')
   try {
-    return JSON.parse(text)
-  } catch {
-    // Written by hand, with comments. VS Code reads those of the open folder.
-    return undefined
+    return JSON.parse(plain)
+  } catch (error) {
+    throw new Error(`${file} can't be read: ${error.message}`)
   }
 }
 
@@ -80,6 +84,14 @@ function expand (text, project) {
   })
 }
 
+// An argument for the shell that runs the command line: sh, or cmd.exe.
+function shellQuote (text) {
+  if (/^[\w./\\:=+@-]+$/.test(text)) return text
+  return process.platform === 'win32'
+    ? `"${text.replaceAll('"', '\\"')}"`
+    : `'${text.replaceAll("'", "'\\''")}'`
+}
+
 // What to run for the task of that name: its own command, after those of the
 // tasks that it depends on.
 function taskSteps (tasks, label, project, seen = []) {
@@ -87,8 +99,19 @@ function taskSteps (tasks, label, project, seen = []) {
   if (!task || seen.includes(label)) {
     throw new Error(`This project's tasks.json has no usable task "${label}".`)
   }
+  const refuse = (why) => {
+    throw new Error(
+      `The task "${label}" ${why}, which can't be run here. Ask the user to run the build from the PSX.Dev panel.`
+    )
+  }
   const steps = []
-  for (const name of [task.dependsOn ?? []].flat()) {
+  const before = [task.dependsOn ?? []].flat()
+  if (before.length > 1 && task.dependsOrder !== 'sequence') {
+    refuse('depends on tasks that run at the same time')
+  }
+  if (task.isBackground) refuse('keeps running in the background')
+  if (task.options?.shell) refuse('has a shell of its own')
+  for (const name of before) {
     steps.push(...taskSteps(tasks, name, project, [...seen, label]))
   }
   const fill = (value) => expand(String(value?.value ?? value), project)
@@ -98,7 +121,7 @@ function taskSteps (tasks, label, project, seen = []) {
   )
   const args = (task.args ?? []).map(fill)
   const add = (command, args, shell) => {
-    const text = [command, ...args.map(taskRunner.quote)].join(' ')
+    const text = [command, ...args.map(shellQuote)].join(' ')
     steps.push(
       shell ? { command: text, text, cwd, env, shell } : { command, args, text, cwd, env }
     )
@@ -110,12 +133,19 @@ function taskSteps (tasks, label, project, seen = []) {
     } else if (task.command === 'build') {
       add('cmake', ['--build', '--preset', fill(task.preset)])
     } else {
-      throw new Error(`The task "${label}" is a CMake ${task.command}, which can't be run here.`)
+      refuse(`is a CMake ${task.command}`)
     }
-  } else if (['shell', 'process', undefined].includes(task.type) && task.command) {
-    add(fill(task.command), args, task.type === 'shell')
-  } else if (!task.dependsOn) {
-    throw new Error(`The task "${label}" is of the type ${task.type}, which can't be run here.`)
+  } else if (!['shell', 'process', undefined].includes(task.type)) {
+    refuse(`is of the type ${task.type}`)
+  } else if (task.command) {
+    const command = fill(task.command)
+    const shell = task.type === 'shell'
+    // With arguments of its own, the command is a program and not a line.
+    const isProgram = args.length > 0 || typeof task.command === 'object'
+    const quoted = shell && isProgram && /\s/.test(command) && !/^["']/.test(command)
+    add(quoted ? shellQuote(command) : command, args, shell)
+  } else if (before.length === 0) {
+    refuse('has no command')
   }
   return steps
 }
@@ -139,14 +169,14 @@ function buildSteps (project, configuration) {
           `The build variables '${variables.join(' ')}' of the PSX.Dev panel can't be added to this project's '${label}' task. Ask the user to empty them in the panel's BUILD tab.`
         )
       }
-      last.text = [last.text, ...variables.map(taskRunner.quote)].join(' ')
+      last.text = [last.text, ...variables.map(shellQuote)].join(' ')
       if (last.shell) last.command = last.text
       else last.args.push(...variables)
     }
     return steps
   }
-  const folder = (isOpen && taskRunner.getMakeFolder()) || '.'
-  const cwd = path.resolve(project, folder)
+  const chosen = path.resolve(project, (isOpen && taskRunner.getMakeFolder()) || '.')
+  const cwd = taskRunner.hasMakefileIn(chosen) ? chosen : project
   if (!taskRunner.hasMakefileIn(cwd)) {
     throw new Error(
       `${cwd} has no Makefile, and no "${label}" task in .vscode/tasks.json. If the Makefile is in another folder, give that one in "project".`
@@ -157,7 +187,7 @@ function buildSteps (project, configuration) {
     {
       command: 'make',
       args,
-      text: ['make', ...args.map(taskRunner.quote)].join(' '),
+      text: ['make', ...args.map(shellQuote)].join(' '),
       cwd
     }
   ]
@@ -169,10 +199,8 @@ const messageLine =
 const linkLine =
   /undefined reference to|multiple definition of|cannot find -l|will not fit in region|region .* overflowed|No rule to make target/
 
-// The errors and warnings in the output of a build, with absolute paths.
-function parseMessages (output, cwd) {
-  const errors = []
-  const warnings = []
+// Adds the errors and warnings in the output of one step, with absolute paths.
+function parseMessages (output, cwd, { errors, warnings }) {
   const folders = [cwd]
   for (const line of output.split(/\r?\n/)) {
     const move = /: (Entering|Leaving) directory ['`](.*)'$/.exec(line)
@@ -196,7 +224,6 @@ function parseMessages (output, cwd) {
       if (!errors.includes(line.trim())) errors.push(line.trim())
     }
   }
-  return { errors, warnings }
 }
 
 const programFile = /\.(?:ps-exe|psexe|elf)$/i
@@ -243,9 +270,8 @@ function findOutputs (project) {
 
 let current
 
-async function build (project, configuration, token) {
+async function build (project, configuration, steps, token) {
   if (current) throw new Error('Another build is still running.')
-  const steps = buildSteps(project, configuration)
   const run = new CapturedRun(
     // Messages in English, which is what gets looked for in them.
     steps.map((step) => ({ ...step, env: { LC_ALL: 'C', ...step.env } }))
@@ -257,7 +283,8 @@ async function build (project, configuration, token) {
     const isOpen = open !== undefined && samePath(project, open.uri.fsPath)
     const label = labels[configuration]
     const task = new vscode.Task(
-      { type: 'psxDev', task: label },
+      // Another one than the button's: VS Code runs each task once at a time.
+      { type: 'psxDev', task: `${label} (chat)` },
       isOpen ? open : vscode.TaskScope.Workspace,
       `${label} (chat)`,
       'PSX.Dev',
@@ -276,11 +303,13 @@ async function build (project, configuration, token) {
     cancelled?.dispose()
     current = undefined
   }
+  const messages = { errors: [], warnings: [] }
+  for (const { cwd, text } of run.sections()) parseMessages(text, cwd, messages)
   return {
     steps,
     exitCode: run.exitCode,
     output: run.output,
-    ...parseMessages(run.output, steps.at(-1).cwd),
+    ...messages,
     ...findOutputs(project)
   }
 }
@@ -288,5 +317,4 @@ async function build (project, configuration, token) {
 exports.build = build
 exports.buildSteps = buildSteps
 exports.findOutputs = findOutputs
-exports.parseMessages = parseMessages
 exports.resolveProject = resolveProject

@@ -57,6 +57,25 @@ function confirm (title, text, values, commands) {
   return { title, message }
 }
 
+// What the user was shown, for each call that is being asked about. Files can
+// change while the question is open, and then something else would run.
+const shown = new Map()
+
+function show (tool, input, plan) {
+  shown.set(tool + JSON.stringify(input), JSON.stringify(plan))
+}
+
+function checkShown (tool, input, plan) {
+  const key = tool + JSON.stringify(input)
+  const expected = shown.get(key)
+  shown.delete(key)
+  if (expected !== undefined && expected !== JSON.stringify(plan)) {
+    throw new Error(
+      'What this would run has changed since the user was asked. Call the tool again.'
+    )
+  }
+}
+
 const listTemplates = {
   prepareInvocation: () => ({
     invocationMessage: 'Listing the PlayStation 1 templates'
@@ -142,9 +161,11 @@ function listMessages (title, messages) {
 }
 
 const build = {
-  prepareInvocation: ({ project, configuration = 'debug' }) => {
+  prepareInvocation: (input) => {
+    const { project, configuration = 'debug' } = input
     const folder = builder.resolveProject(project)
     const steps = builder.buildSteps(folder, configuration)
+    show('build', input, steps)
     return {
       invocationMessage: `Building ${path.basename(folder)} (${configuration})`,
       confirmationMessages: confirm(
@@ -155,10 +176,13 @@ const build = {
       )
     }
   },
-  invoke: async ({ project, configuration = 'debug' }, token) => {
+  invoke: async (input, token) => {
     requireTrust()
+    const { project, configuration = 'debug' } = input
     const folder = builder.resolveProject(project)
-    const result = await builder.build(folder, configuration, token)
+    const steps = builder.buildSteps(folder, configuration)
+    checkShown('build', input, steps)
+    const result = await builder.build(folder, configuration, steps, token)
     const commands = result.steps.map(({ text }) => text).join('; ')
     const ran = `Ran in ${result.steps.at(-1).cwd}: ${commands}`
     if (result.exitCode < 0) {
@@ -264,6 +288,7 @@ function whatToRun ({ project, executable, disc }) {
 const runInRedux = {
   prepareInvocation: (input) => {
     const { program, image } = whatToRun(input)
+    show('run', input, [program, image])
     return {
       invocationMessage: 'Starting PCSX-Redux',
       confirmationMessages: confirm(
@@ -278,6 +303,7 @@ const runInRedux = {
   invoke: async (input, token) => {
     requireTrust()
     const { folder, program, image } = whatToRun(input)
+    checkShown('run', input, [program, image])
     if ((await tools.missing(['redux'])).length > 0) {
       throw new Error(`PCSX-Redux isn't installed. ${howToInstall}`)
     }

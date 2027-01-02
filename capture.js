@@ -16,6 +16,8 @@ class CapturedRun {
     // Characters that are no longer in the output.
     this.dropped = 0
     this.exitCode = undefined
+    // Where the output of each step starts.
+    this._starts = []
     this.done = new Promise((resolve) => {
       this._resolve = resolve
     })
@@ -43,6 +45,18 @@ class CapturedRun {
     return this.output.slice(Math.max(0, position - this.dropped))
   }
 
+  // The output of each step that ran, with the step's folder.
+  sections () {
+    return this._starts.map(({ cwd, position }, index) => ({
+      cwd,
+      text: this.since(position).slice(
+        0,
+        (this._starts[index + 1]?.position ?? this.length) -
+          Math.max(position, this.dropped)
+      )
+    }))
+  }
+
   kill () {
     this._killed = true
     const child = this._child
@@ -51,7 +65,9 @@ class CapturedRun {
       this._finish(-1)
       return
     }
-    if (!child.pid || child.exitCode !== null) return
+    if (!child.pid || !this.running) return
+    // What a program started can outlive it, and keep its output open.
+    setTimeout(() => this._finish(-1), 7000).unref()
     if (process.platform === 'win32') {
       execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], () => {})
       return
@@ -96,6 +112,7 @@ class CapturedRun {
     for (const step of this.steps) {
       if (this._killed) break
       this._show(`> ${step.text}\n`)
+      this._starts.push({ cwd: step.cwd, position: this.length })
       code = await this._runStep(step)
       if (code !== 0) break
     }

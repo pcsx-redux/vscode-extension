@@ -339,4 +339,3 @@ exports.findTask = findTask
 exports.getMakeFolder = getMakeFolder
 exports.hasMakefileIn = hasMakefileIn
 exports.makeArguments = makeArguments
-exports.quote = quote
