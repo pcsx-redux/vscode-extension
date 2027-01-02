@@ -97,6 +97,9 @@ function shellQuote (text) {
   return `"${text}"`
 }
 
+// The same argument where there is no shell, and the line is only shown.
+const display = (text) => (/^[\w./\\:=+@-]+$/.test(text) ? text : `'${text}'`)
+
 // What to run for the task of that name: its own command, after those of the
 // tasks that it depends on.
 function taskSteps (tasks, label, project, seen = []) {
@@ -126,7 +129,7 @@ function taskSteps (tasks, label, project, seen = []) {
   )
   const args = (task.args ?? []).map(fill)
   const add = (command, args, shell) => {
-    const text = [command, ...args.map(shellQuote)].join(' ')
+    const text = [command, ...args.map(shell ? shellQuote : display)].join(' ')
     steps.push(
       shell ? { command: text, text, cwd, env, shell } : { command, args, text, cwd, env }
     )
@@ -174,7 +177,7 @@ function buildSteps (project, configuration) {
           `The build variables '${variables.join(' ')}' of the PSX.Dev panel can't be added to this project's '${label}' task. Ask the user to empty them in the panel's BUILD tab.`
         )
       }
-      last.text = [last.text, ...variables.map(shellQuote)].join(' ')
+      last.text = [last.text, ...variables.map(last.shell ? shellQuote : display)].join(' ')
       if (last.shell) last.command = last.text
       else last.args.push(...variables)
     }
@@ -192,7 +195,7 @@ function buildSteps (project, configuration) {
     {
       command: 'make',
       args,
-      text: ['make', ...args.map(shellQuote)].join(' '),
+      text: ['make', ...args.map(display)].join(' '),
       cwd
     }
   ]

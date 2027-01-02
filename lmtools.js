@@ -245,10 +245,10 @@ function wait (run, seconds, token) {
   })
 }
 
-function readRedux (fromStart) {
-  const { run, program } = redux
-  const text = run.since(fromStart ? 0 : redux.read)
-  redux.read = run.length
+function readRedux (started, fromStart) {
+  const { run, program } = started
+  const text = run.since(fromStart ? 0 : started.read)
+  started.read = run.length
   const state = run.running
     ? `PCSX-Redux is running ${program}.`
     : run.exitCode < 0
@@ -318,10 +318,12 @@ const runInRedux = {
       await redux.run.done
     }
     const run = new CapturedRun([{ command, args, cwd, text: 'PCSX-Redux' }])
-    redux = { run, program: program ?? image, read: 0 }
+    // Another call may start one of its own during the wait.
+    const started = { run, program: program ?? image, read: 0 }
+    redux = started
     vscode.window.createTerminal({ name: 'PCSX-Redux', pty: run.terminal }).show(true)
     await wait(run, input.waitSeconds ?? 5, token)
-    return readRedux()
+    return readRedux(started)
   }
 }
 
@@ -335,8 +337,9 @@ const readReduxOutput = {
         'psxdev_run_in_redux has not started PCSX-Redux yet. The output of one that the user started is in its terminal, and can\'t be read here.'
       )
     }
-    await wait(redux.run, waitSeconds, token)
-    return readRedux(fromStart)
+    const started = redux
+    await wait(started.run, waitSeconds, token)
+    return readRedux(started, fromStart)
   }
 }
 

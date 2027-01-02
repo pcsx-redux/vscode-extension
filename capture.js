@@ -125,13 +125,22 @@ class CapturedRun {
 
   _runStep (step) {
     return new Promise((resolve) => {
-      const child = spawn(step.command, step.args || [], {
+      let child
+      const options = {
         cwd: step.cwd,
         env: { ...process.env, ...step.env },
         shell: step.shell === true,
         detached: process.platform !== 'win32',
         stdio: ['ignore', 'pipe', 'pipe']
-      })
+      }
+      try {
+        child = spawn(step.command, step.args || [], options)
+      } catch (error) {
+        // An argument or a variable that no program can be given.
+        this._print(error.message + '\n')
+        resolve(127)
+        return
+      }
       this._child = child
       for (const stream of [child.stdout, child.stderr]) {
         const decoder = new StringDecoder('utf8')

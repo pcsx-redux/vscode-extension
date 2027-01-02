@@ -75,6 +75,12 @@ async function buildTasks ({ folder, node }) {
     /End of the output:\na b\|it's\n/
   )
 
+  // Without a shell, any argument will do, and one that none takes is an error.
+  write([{ ...first, label: 'Build Debug', args: [print, 'a"%b'] }])
+  assert.match(await call('psxdev_build', { project }), /\na"%b\n/)
+  write([{ ...first, label: 'Build Debug', args: [print, 'a\0b'] }])
+  assert.match(await call('psxdev_build', { project }), /exit code 127/)
+
   // A program in a folder with an apostrophe, and a comment between two values.
   if (process.platform !== 'win32') {
     const program = path.join(project, "it's")
@@ -87,7 +93,10 @@ async function buildTasks ({ folder, node }) {
 
   for (const [task, error] of [
     ...(process.platform === 'win32'
-      ? [[{ ...first, type: 'shell', args: ['a"&b'] }, /given to cmd\.exe/]]
+      ? ['a"&b', '%PATH%'].map((text) => [
+          { ...first, type: 'shell', args: [text] },
+          /given to cmd\.exe/
+        ])
       : []),
     [{ ...first, isBackground: true }, /background/],
     [{ ...first, type: 'npm' }, /of the type npm/],
