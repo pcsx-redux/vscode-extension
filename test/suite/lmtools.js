@@ -135,17 +135,23 @@ async function searchDocs (folder) {
       title: '<code>1F801814h</code> GPUSTAT',
       text: '<p>Bits:</p> <pre><code>  31  Even/odd &amp; more\n</code></pre>'
     },
+    { location: 'gpu/#in', title: 'VRAM to CPU blitting', text: '<p>Reads, reads.</p>' },
+    { location: 'gpu/#out', title: 'CPU to VRAM blitting', text: '<p>Writes.</p>' },
     { location: 'spu/', title: 'SPU', text: '<p>Sound. 1F801C04h+N*10h is the pitch.</p>' }
   ]
   const requests = []
+  let broken = false
   const server = http.createServer((request, response) => {
     requests.push(request.headers['if-none-match'])
-    if (request.headers['if-none-match'] === '"one"') {
+    if (!broken && request.headers['if-none-match'] === '"one"') {
       response.writeHead(304).end()
       return
     }
-    response.writeHead(200, { 'Content-Type': 'application/json', ETag: '"one"' })
-    response.end(JSON.stringify({ docs }))
+    response.writeHead(200, {
+      'Content-Type': 'application/json',
+      ETag: broken ? '"two"' : '"one"'
+    })
+    response.end(JSON.stringify({ docs: broken ? [{ location: 'gpu/' }] : docs }))
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   const site = hardwareDocs.site.url
@@ -163,6 +169,14 @@ async function searchDocs (folder) {
       `## GPU: Status > 1F801814h GPUSTAT\n${url}gpu/#status\n\nBits:\n\n\`\`\`\n  31  Even/odd & more\n\`\`\``
     )
     assert.match(await call(name, { query: '0xBF801814' }), /^## GPU: Status/)
+    for (const query of ['1F801814', '$9f801814']) {
+      assert.match(await call(name, { query }), /^## GPU: Status/)
+    }
+    // Both have the same words.
+    assert.match(await call(name, { query: 'GP0(A0h)' }), /^(?:Nowhere.*\n\n)?## GPU: CPU to/)
+    assert.match(await call(name, { query: 'GP0(C0h)' }), /^(?:Nowhere.*\n\n)?## GPU: VRAM to/)
+    assert.match(await call(name, { query: 'GP0 address' }), /^Nowhere in psx-spx: gp0, address\./)
+    assert.match(await call(name, { query: 'constructor' }), /Nothing found/)
     // The third voice's register is described with the first one's.
     assert.match(await call(name, { query: '0x1f801c24' }), /^## SPU: SPU/)
     assert.match(
@@ -181,9 +195,30 @@ async function searchDocs (folder) {
     assert.match(await call(name, { query: 'gpustat' }), /^## GPU: Status/)
     assert.deepStrictEqual(requests, [undefined, '"one"'])
 
-    // A folder that can't be written to doesn't stop a search.
+    // One that can't be used doesn't replace it.
+    broken = true
+    age()
+    assert.match(await call(name, { query: 'gpustat' }), /^## GPU: Status/)
+    assert.strictEqual(requests.length, 3)
+    assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).etag, '"one"')
+    broken = false
+
+    // A folder that can't be written to doesn't stop a search, also when the index
+    // in use gets old.
     hardwareDocs.setStorage(path.join(file, 'no-folder'))
     assert.match(await call(name, { query: 'gpustat' }), /^## GPU: Status/)
+    const now = Date.now
+    try {
+      Date.now = () => now() + 25 * 60 * 60 * 1000
+      assert.match(await call(name, { query: 'gpustat' }), /^## GPU: Status/)
+      assert.strictEqual(requests.at(-1), '"one"')
+      broken = true
+      Date.now = () => now() + 50 * 60 * 60 * 1000
+      assert.match(await call(name, { query: 'gpustat' }), /^## GPU: Status/)
+    } finally {
+      Date.now = now
+      broken = false
+    }
 
     const closed = new Promise((resolve) => server.close(resolve))
     server.closeAllConnections?.()

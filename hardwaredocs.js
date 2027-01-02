@@ -28,7 +28,8 @@ const stopWords = new Set(
 const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 
 // Words that a question has for what psx-spx calls something else.
-const synonyms = {
+const synonyms = new Map(Object.entries({
+  copy: ['blitting'],
   exe: ['executable'],
   gamepad: ['controller'],
   joypad: ['controller'],
@@ -36,8 +37,10 @@ const synonyms = {
   sound: ['spu'],
   audio: ['spu'],
   sprite: ['rectangle'],
-  triangle: ['polygon']
-}
+  transfer: ['blitting'],
+  triangle: ['polygon'],
+  upload: ['blitting']
+}))
 
 // psx-spx describes the drawing commands of GP0 by kind, and not each code.
 const drawingCommands = {
@@ -47,8 +50,8 @@ const drawingCommands = {
   5: 'render line',
   6: 'render rectangle',
   7: 'render rectangle',
-  8: 'vram blitting',
-  9: 'vram blitting',
+  8: 'vram vram blitting 100',
+  9: 'vram vram blitting 100',
   a: 'cpu vram blitting',
   b: 'cpu vram blitting',
   c: 'vram cpu blitting',
@@ -92,8 +95,9 @@ function words (text) {
     .replace(/cd-rom/g, 'cdrom')
     .replace(/ps-?x?[ -]exe\b/g, 'exe')
   for (const [word] of plain.matchAll(/[a-z0-9_]+/g)) {
-    const hex = /^(?:0x([0-9a-f]+)|([0-9][0-9a-f]*)h)$/.exec(word)
-    if (hex) found.push(hexWord(hex[1] ?? hex[2]))
+    const hex =
+      /^(?:0x([0-9a-f]+)|([0-9][0-9a-f]*)h|([19b]f80[0-9a-f]{4}))$/.exec(word)
+    if (hex) found.push(hexWord(hex[1] ?? hex[2] ?? hex[3]))
     else if (!stopWords.has(word)) {
       // voices finds voice.
       found.push(word.length > 3 ? word.replace(/(?<![su])s$/, '') : word)
@@ -101,6 +105,10 @@ function words (text) {
   }
   return found
 }
+
+// The words of a text that follow each other: what goes from the CPU to VRAM has
+// the same words as what comes back.
+const pairs = (list) => list.slice(1).map((word, i) => list[i] + ' ' + word)
 
 function count (list) {
   const counts = new Map()
@@ -141,6 +149,7 @@ function prepare (index) {
       location: headings[0].location,
       body,
       titleWords: weigh(titles.join(' '), pages.get(page) ?? ''),
+      titlePairs: new Set(titles.flatMap((title) => pairs(words(title)))),
       words: count(words(body))
     })
     headings = []
@@ -163,14 +172,19 @@ async function load () {
   const file = path.join(storage, 'psx-spx-index.json')
   if (loaded && Date.now() < loaded.until) return loaded.index
   let kept
+  let index
   try {
     kept = await fs.readJson(file)
+    index = prepare(kept)
   } catch {
-    // None yet, or one that was cut short.
+    // None yet, or one that was cut short. The one in use may not have been kept.
+    kept = loaded?.kept
+    index = loaded?.index
   }
   let until = kept?.checked + freshFor
   if (kept?.url !== site.url || !(Date.now() < until)) {
     const known = kept?.url === site.url ? kept : undefined
+    if (!known) index = undefined
     try {
       const response = await axios.get(site.url + 'search/search_index.json', {
         timeout: 30000,
@@ -179,6 +193,8 @@ async function load () {
       })
       const docs = response.status === 304 ? known.docs : response.data?.docs
       if (!Array.isArray(docs)) throw new Error('the answer has no index in it')
+      // One that can't be used doesn't replace the one that is there.
+      if (response.status !== 304) index = prepare({ docs })
       kept = {
         url: site.url,
         etag: response.headers.etag ?? known?.etag,
@@ -204,7 +220,7 @@ async function load () {
       }
     }
   }
-  loaded = { until, index: prepare(kept) }
+  loaded = { until, kept, index }
   return loaded.index
 }
 
@@ -213,23 +229,21 @@ async function load () {
 // would go before the table that it is about.
 async function search (query, limit) {
   const { sections, documents, average } = await load()
-  const wanted = [
-    ...new Set(
-      words(
-        query.replace(
-          /gp0\s*\(?(?:0x)?([2-9a-d])[0-9a-f]h?\)?/gi,
-          (_, kind) => 'gp0 command ' + drawingCommands[kind.toLowerCase()]
-        )
-      )
+  const asked = words(
+    query.replace(
+      /\bgp0\s*\(?(?:0x)?([2-9a-d])[0-9a-f]h?\b\)?/gi,
+      (_, kind) => 'gp0 command ' + drawingCommands[kind.toLowerCase()]
     )
-  ]
+  )
+  const wanted = [...new Set(asked)]
+  const wantedPairs = pairs(asked)
   const scored = []
   for (const section of sections) {
     let score = 0
     let hits = 0
     for (const word of wanted) {
       let best = 0
-      for (const name of [word, ...(synonyms[word] ?? [])]) {
+      for (const name of [word, ...(synonyms.get(word) ?? [])]) {
         const times =
           (section.words.get(name) ?? 0) + (section.titleWords.get(name) ?? 0)
         if (times === 0) continue
@@ -244,7 +258,12 @@ async function search (query, limit) {
       score += best
     }
     // One section with all of the words goes before one with many of a single one.
-    if (hits > 0) scored.push({ section, score: (score * hits) / wanted.length })
+    if (hits === 0) continue
+    score *= hits / wanted.length
+    for (const pair of wantedPairs) {
+      if (section.titlePairs.has(pair)) score *= 1.2
+    }
+    scored.push({ section, score })
   }
   scored.sort((a, b) => b.score - a.score)
   return {
