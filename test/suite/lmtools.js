@@ -167,7 +167,9 @@ exports.run = async (extension) => {
       name: 'empty',
       directory: folder
     })
-    assert.match(created, /Makefile, .*main\.c/)
+    for (const name of ['Makefile', 'main.c', 'third_party/']) {
+      assert.ok(created.includes(name), name)
+    }
     assert.ok(fs.existsSync(path.join(folder, 'empty', 'third_party', 'nugget', 'common.mk')))
     for (const [input, error] of [
       [{ template: 'nugget_empty', name: 'empty', directory: folder }, /already exists/],
@@ -272,7 +274,13 @@ exports.run = async (extension) => {
   } finally {
     process.env.PATH = searchPath
     await setRedux(undefined)
-    fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10 })
+    try {
+      fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10 })
+    } catch (error) {
+      // Windows may not let go of a program that has just ended, and an error
+      // here would hide the one of a test.
+      console.log(error.message)
+    }
   }
   return true
 }
