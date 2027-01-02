@@ -1,5 +1,6 @@
 const fs = require('fs-extra')
 const Axios = require('axios').Axios
+const { once } = require('node:events')
 const { pipeline } = require('node:stream/promises')
 const path = require('path')
 const unzipper = require('unzipper')
@@ -11,6 +12,19 @@ const axios = new Axios({
 })
 
 let downloads = 0
+
+const unpack = async (archive, output) => {
+  const source = fs.createReadStream(archive)
+  const extract = unzipper.Extract({ path: output })
+  source.on('error', (err) => extract.emit('error', err))
+  try {
+    await source.pipe(extract).promise()
+  } finally {
+    // Windows doesn't delete a file that is still open.
+    source.destroy()
+    if (!source.closed) await once(source, 'close')
+  }
+}
 
 // Saves url as the file output, or unpacks it into the directory output. Nothing
 // is there under its own name before all of it has arrived: that name is how the
@@ -36,10 +50,7 @@ exports.downloadFile = async (url, output, unzip) => {
     await pipeline(response.data, fs.createWriteStream(partial))
     if (unzip) {
       progressReporter.report({ message: 'Decompressing...' })
-      await fs
-        .createReadStream(partial)
-        .pipe(unzipper.Extract({ path: output }))
-        .promise()
+      await unpack(partial, output)
     } else {
       await fs.move(partial, output, { overwrite: true })
     }
