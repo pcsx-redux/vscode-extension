@@ -61,7 +61,7 @@ async function buildTasks ({ folder, node }) {
     args: [print, 'a.c:1:2: error: in the first'],
     options: { cwd: '${workspaceFolder}/first', env: { CODE: '3' } }
   }
-  const debug = { label: 'Build Debug', dependsOn: 'First' }
+  const debug = { ...first, label: 'Build Debug', dependsOn: 'First', options: {} }
   write([first, debug])
   const failed = await call('psxdev_build', { project })
   assert.match(failed, /^The build failed, with exit code 3/)
@@ -75,7 +75,20 @@ async function buildTasks ({ folder, node }) {
     /End of the output:\na b\|it's\n/
   )
 
+  // A program in a folder with an apostrophe, and a comment between two values.
+  if (process.platform !== 'win32') {
+    const program = path.join(project, "it's")
+    fs.symlinkSync(node, program)
+    write([{ ...first, label: 'Build Debug', type: 'shell', command: program }])
+    assert.match(await call('psxdev_build', { project }), /in the first\n/)
+  }
+  fs.writeFileSync(path.join(project, '.vscode', 'tasks.json'), '{ "a": 1/* */2 }')
+  await assert.rejects(call('psxdev_build', { project }), /tasks\.json can't be read/)
+
   for (const [task, error] of [
+    ...(process.platform === 'win32'
+      ? [[{ ...first, type: 'shell', args: ['a"&b'] }, /given to cmd\.exe/]]
+      : []),
     [{ ...first, isBackground: true }, /background/],
     [{ ...first, type: 'npm' }, /of the type npm/],
     [{ ...first, options: { shell: { executable: 'sh' } } }, /a shell of its own/],

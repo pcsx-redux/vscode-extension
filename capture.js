@@ -51,8 +51,12 @@ class CapturedRun {
       cwd,
       text: this.since(position).slice(
         0,
-        (this._starts[index + 1]?.position ?? this.length) -
-          Math.max(position, this.dropped)
+        // None, if all of it was dropped.
+        Math.max(
+          0,
+          (this._starts[index + 1]?.position ?? this.length) -
+            Math.max(position, this.dropped)
+        )
       )
     }))
   }

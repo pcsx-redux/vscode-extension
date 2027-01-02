@@ -57,19 +57,21 @@ function confirm (title, text, values, commands) {
   return { title, message }
 }
 
-// What the user was shown, for each call that is being asked about. Files can
-// change while the question is open, and then something else would run.
+// What the user was shown, for each call that is being asked about: several, if
+// the same one is asked about twice. Files can change while the question is open,
+// and then something else would run.
 const shown = new Map()
 
 function show (tool, input, plan) {
-  shown.set(tool + JSON.stringify(input), JSON.stringify(plan))
+  const key = tool + JSON.stringify(input)
+  shown.set(key, [...(shown.get(key) ?? []), JSON.stringify(plan)])
 }
 
 function checkShown (tool, input, plan) {
-  const key = tool + JSON.stringify(input)
-  const expected = shown.get(key)
-  shown.delete(key)
-  if (expected !== undefined && expected !== JSON.stringify(plan)) {
+  const plans = shown.get(tool + JSON.stringify(input)) ?? []
+  const index = plans.indexOf(JSON.stringify(plan))
+  if (index !== -1) plans.splice(index, 1)
+  else if (plans.length > 0) {
     throw new Error(
       'What this would run has changed since the user was asked. Call the tool again.'
     )

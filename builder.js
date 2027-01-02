@@ -48,7 +48,7 @@ function readJson (project, name) {
   // VS Code takes comments and trailing commas in these files.
   const string = '"(?:\\\\.|[^"\\\\])*"'
   const plain = text
-    .replace(new RegExp(`(${string})|//.*|/\\*[^]*?\\*/`, 'g'), '$1')
+    .replace(new RegExp(`(${string})|//.*|/\\*[^]*?\\*/`, 'g'), (_, text) => text ?? ' ')
     .replace(new RegExp(`(${string})|,(?=\\s*[}\\]])`, 'g'), '$1')
   try {
     return JSON.parse(plain)
@@ -87,9 +87,14 @@ function expand (text, project) {
 // An argument for the shell that runs the command line: sh, or cmd.exe.
 function shellQuote (text) {
   if (/^[\w./\\:=+@-]+$/.test(text)) return text
-  return process.platform === 'win32'
-    ? `"${text.replaceAll('"', '\\"')}"`
-    : `'${text.replaceAll("'", "'\\''")}'`
+  if (process.platform !== 'win32') return `'${text.replaceAll("'", "'\\''")}'`
+  // There is no way to write these for cmd.exe that every program understands.
+  if (/["%]/.test(text)) {
+    throw new Error(
+      `${text} has a character that can't be given to cmd.exe. Ask the user to run the build from the PSX.Dev panel.`
+    )
+  }
+  return `"${text}"`
 }
 
 // What to run for the task of that name: its own command, after those of the
@@ -142,7 +147,7 @@ function taskSteps (tasks, label, project, seen = []) {
     const shell = task.type === 'shell'
     // With arguments of its own, the command is a program and not a line.
     const isProgram = args.length > 0 || typeof task.command === 'object'
-    const quoted = shell && isProgram && /\s/.test(command) && !/^["']/.test(command)
+    const quoted = shell && isProgram && !/^(["']).*\1$/.test(command)
     add(quoted ? shellQuote(command) : command, args, shell)
   } else if (before.length === 0) {
     refuse('has no command')
