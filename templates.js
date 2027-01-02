@@ -1258,6 +1258,15 @@ exports.categories = {
       'Projects using the PSYQo SDK. The PSYQo library is a C++-20 MIT-licensed framework cleanly written from scratch, allowing you to write modern, readable code targeting the PlayStation 1, while still being efficient. Additionally, you will have access to the EASTL library, which is a BSD-3-Clause licensed implementation of the C++ Standard Template Library.'
   }
 }
+
+async function isEmptyDirectory(directory) {
+  try {
+    return (await fs.readdir(directory)).length === 0
+  } catch {
+    return false
+  }
+}
+
 exports.createProjectFromTemplate = async function (tools, options) {
   const fullPath = path.join(options.path, options.name)
   const template = templates[options.template]
@@ -1277,11 +1286,16 @@ exports.createProjectFromTemplate = async function (tools, options) {
   }
   // Making the directory here says it is this call's to remove if it fails.
   await fs.mkdirp(options.path)
+  let created = true
   try {
     await fs.mkdir(fullPath)
   } catch (error) {
     if (error.code !== 'EEXIST') throw error
-    throw new Error('The project directory already exists.')
+    created = false
+    // An empty one will do, such as a folder just made and opened in VS Code.
+    if (!options.allowEmpty || !(await isEmptyDirectory(fullPath))) {
+      throw new Error('The project directory already exists.')
+    }
   }
   let resolver
   let rejecter
@@ -1302,8 +1316,15 @@ exports.createProjectFromTemplate = async function (tools, options) {
     })
     .catch(async (err) => {
       progressResolver()
-      // A half project would only stand in the way of the next try.
-      await fs.remove(fullPath).catch(() => {})
+      // A half project would only stand in the way of the next try. But what was
+      // put in a folder that was there before may be somebody else's.
+      if (created) {
+        await fs.remove(fullPath).catch(() => {})
+      } else {
+        err = new Error(
+          `${err?.message ?? 'Creating the project failed.'} ${fullPath} was there before, so what is in it now is left there. It has to be empty for another try.`
+        )
+      }
       rejecter(err)
     })
   return ret

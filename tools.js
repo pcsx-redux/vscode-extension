@@ -941,6 +941,16 @@ exports.install = async (toInstall, force) => {
   return requiresReboot
 }
 
+// Which of these tools are missing now, whatever an earlier check said.
+exports.missing = async (names) => {
+  const missing = []
+  for (const name of names) {
+    tools[name].installed = undefined
+    if (!(await checkInstalled(name))) missing.push(name)
+  }
+  return missing
+}
+
 exports.maybeInstall = async (toInstall) => {
   const installed = await checkInstalled(toInstall)
   if (!installed && !requiresReboot) {

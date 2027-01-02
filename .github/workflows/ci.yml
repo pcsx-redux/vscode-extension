@@ -17,6 +17,10 @@ jobs:
       - run: npm i
       - run: npx eslint .
       - run: xvfb-run -a npm test
+      # The chat's tools need VS Code 1.95.
+      - run: xvfb-run -a npm test
+        env:
+          VSCODE_VERSION: stable
       - run: npx @vscode/vsce package
 
   test:
@@ -24,6 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
+        vscode: ['', stable]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -32,3 +37,5 @@ jobs:
           node-version: 24
       - run: npm i
       - run: npm test
+        env:
+          VSCODE_VERSION: ${{ matrix.vscode }}

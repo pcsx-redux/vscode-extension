@@ -78,9 +78,12 @@ function getMakeFolder () {
   return workspaceState.get('makeFolder') || setting('makeFolder') || undefined
 }
 
-function hasMakefile (folder) {
-  const directory = path.resolve(projectFolder().uri.fsPath, folder)
+function hasMakefileIn (directory) {
   return makefiles.some((name) => fs.existsSync(path.join(directory, name)))
+}
+
+function hasMakefile (folder) {
+  return hasMakefileIn(path.resolve(projectFolder().uri.fsPath, folder))
 }
 
 async function chooseMakeFolder () {
@@ -151,11 +154,8 @@ function makeTask (name, folder, variables) {
   )
 }
 
-// The task of that name in the project's tasks.json, as it is written there.
-function configuredTask (name) {
-  const tasks = vscode.workspace
-    .getConfiguration('tasks', projectFolder()?.uri)
-    .get('tasks')
+// The task of that name in the tasks of a tasks.json, as it is written there.
+function findTask (tasks, name) {
   if (!Array.isArray(tasks)) return undefined
   const task = tasks.find(
     (task) =>
@@ -163,6 +163,13 @@ function configuredTask (name) {
   )
   const system = { win32: 'windows', darwin: 'osx' }[process.platform] || 'linux'
   return task && { ...task, ...task[system] }
+}
+
+function configuredTask (name) {
+  return findTask(
+    vscode.workspace.getConfiguration('tasks', projectFolder()?.uri).get('tasks'),
+    name
+  )
 }
 
 const text = (value) => (typeof value === 'object' ? value.value : value)
@@ -324,3 +331,11 @@ exports.describe = describe
 exports.setVariables = setVariables
 exports.chooseMakeFolder = chooseMakeFolder
 exports.parseVariables = parseVariables
+
+// For builder.js, which runs the same commands in its own way.
+exports.buildVariables = () => parseVariables(getVariables())
+exports.endsWithMake = endsWithMake
+exports.findTask = findTask
+exports.getMakeFolder = getMakeFolder
+exports.hasMakefileIn = hasMakefileIn
+exports.makeArguments = makeArguments
