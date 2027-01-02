@@ -6,18 +6,21 @@
 
 const assert = require('node:assert')
 const fs = require('node:fs')
+const http = require('node:http')
 const os = require('node:os')
 const path = require('node:path')
 const vscode = require('vscode')
 const which = require('which')
 const templates = require('../../templates.js')
+const hardwareDocs = require('../../hardwaredocs.js')
 
 const names = [
   'psxdev_list_templates',
   'psxdev_create_project',
   'psxdev_build',
   'psxdev_run_in_redux',
-  'psxdev_read_redux_output'
+  'psxdev_read_redux_output',
+  'psxdev_search_hardware_docs'
 ]
 
 const fakeRedux = `#!/bin/sh
@@ -122,6 +125,113 @@ async function buildTasks ({ folder, node }) {
   assert.match(await call('psxdev_build', { project }), /^The build succeeded/)
 }
 
+// The hardware reference, from a small site and then from none.
+async function searchDocs (folder) {
+  const docs = [
+    { location: 'gpu/', title: 'GPU', text: '<p>Draws.</p>' },
+    { location: 'gpu/#status', title: 'Status', text: '' },
+    {
+      location: 'gpu/#stat',
+      title: '<code>1F801814h</code> GPUSTAT',
+      text: '<p>Bits:</p> <pre><code>  31  Even/odd &amp; more\n</code></pre>'
+    },
+    { location: 'gpu/#in', title: 'VRAM to CPU blitting', text: '<p>Reads, reads.</p>' },
+    { location: 'gpu/#out', title: 'CPU to VRAM blitting', text: '<p>Writes.</p>' },
+    { location: 'spu/', title: 'SPU', text: '<p>Sound. 1F801C04h+N*10h is the pitch.</p>' }
+  ]
+  const requests = []
+  let broken = false
+  const server = http.createServer((request, response) => {
+    requests.push(request.headers['if-none-match'])
+    if (!broken && request.headers['if-none-match'] === '"one"') {
+      response.writeHead(304).end()
+      return
+    }
+    response.writeHead(200, {
+      'Content-Type': 'application/json',
+      ETag: broken ? '"two"' : '"one"'
+    })
+    response.end(JSON.stringify({ docs: broken ? [{ location: 'gpu/' }] : docs }))
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const site = hardwareDocs.site.url
+  const name = 'psxdev_search_hardware_docs'
+  const file = path.join(folder, 'psx-spx-index.json')
+  try {
+    hardwareDocs.site.url = 'http://127.0.0.1:1/'
+    hardwareDocs.setStorage(folder)
+    await assert.rejects(call(name, { query: 'GPUSTAT' }), /can't be read/)
+
+    const url = `http://127.0.0.1:${server.address().port}/`
+    hardwareDocs.site.url = url
+    assert.strictEqual(
+      await call(name, { query: 'gpustat bits', maxSections: 1 }),
+      `## GPU: Status > 1F801814h GPUSTAT\n${url}gpu/#status\n\nBits:\n\n\`\`\`\n  31  Even/odd & more\n\`\`\``
+    )
+    assert.match(await call(name, { query: '0xBF801814' }), /^## GPU: Status/)
+    for (const query of ['1F801814', '$9f801814']) {
+      assert.match(await call(name, { query }), /^## GPU: Status/)
+    }
+    // Both have the same words.
+    assert.match(await call(name, { query: 'GP0(A0h)' }), /^(?:Nowhere.*\n\n)?## GPU: CPU to/)
+    assert.match(await call(name, { query: 'GP0(C0h)' }), /^(?:Nowhere.*\n\n)?## GPU: VRAM to/)
+    assert.match(await call(name, { query: 'GP0 address' }), /^Nowhere in psx-spx: gp0, address\./)
+    assert.match(await call(name, { query: 'constructor' }), /Nothing found/)
+    // The third voice's register is described with the first one's.
+    assert.match(await call(name, { query: '0x1f801c24' }), /^## SPU: SPU/)
+    assert.match(
+      await call(name, { query: 'zzqx' }),
+      /^Nowhere in psx-spx: zzqx\.\nNothing found/
+    )
+    assert.strictEqual(requests.length, 1)
+
+    // After a day, the site is asked again, and isn't needed.
+    const age = () => {
+      const kept = JSON.parse(fs.readFileSync(file, 'utf8'))
+      fs.writeFileSync(file, JSON.stringify({ ...kept, checked: 0 }))
+      hardwareDocs.setStorage(folder)
+    }
+    age()
+    assert.match(await call(name, { query: 'gpustat' }), /^## GPU: Status/)
+    assert.deepStrictEqual(requests, [undefined, '"one"'])
+
+    // One that can't be used doesn't replace it.
+    broken = true
+    age()
+    assert.match(await call(name, { query: 'gpustat' }), /^## GPU: Status/)
+    assert.strictEqual(requests.length, 3)
+    assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).etag, '"one"')
+    broken = false
+
+    // A folder that can't be written to doesn't stop a search, also when the index
+    // in use gets old.
+    hardwareDocs.setStorage(path.join(file, 'no-folder'))
+    assert.match(await call(name, { query: 'gpustat' }), /^## GPU: Status/)
+    const now = Date.now
+    try {
+      Date.now = () => now() + 25 * 60 * 60 * 1000
+      assert.match(await call(name, { query: 'gpustat' }), /^## GPU: Status/)
+      assert.strictEqual(requests.at(-1), '"one"')
+      broken = true
+      Date.now = () => now() + 50 * 60 * 60 * 1000
+      assert.match(await call(name, { query: 'gpustat' }), /^## GPU: Status/)
+    } finally {
+      Date.now = now
+      broken = false
+    }
+
+    const closed = new Promise((resolve) => server.close(resolve))
+    server.closeAllConnections?.()
+    await closed
+    age()
+    assert.match(await call(name, { query: 'gpustat' }), /^## GPU: Status/)
+  } finally {
+    server.close()
+    hardwareDocs.site.url = site
+    hardwareDocs.setStorage(folder)
+  }
+}
+
 exports.run = async (extension) => {
   // Some agents call a tool by its reference name. The descriptions name other
   // tools, so the two have to be the same.
@@ -146,6 +256,8 @@ exports.run = async (extension) => {
   const searchPath = process.env.PATH
   const node = await which('node')
   try {
+    await searchDocs(folder)
+
     // The templates, and what they need that isn't there.
     process.env.PATH = folder
     assert.match(
