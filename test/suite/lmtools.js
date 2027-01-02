@@ -135,7 +135,6 @@ exports.run = async (extension) => {
   const setRedux = (value) =>
     configuration.update('reduxPath', value, vscode.ConfigurationTarget.Workspace)
   const searchPath = process.env.PATH
-  const exe = process.platform === 'win32' ? '.exe' : ''
   const node = await which('node')
   try {
     // The templates, and what they need that isn't there.
@@ -153,7 +152,12 @@ exports.run = async (extension) => {
     // Anything that answers to --version passes for the compiler.
     const bin = path.join(folder, 'bin')
     fs.mkdirSync(bin)
-    fs.copyFileSync(node, path.join(bin, 'mipsel-none-elf-g++' + exe))
+    const compiler = path.join(bin, 'mipsel-none-elf-g++')
+    if (process.platform === 'win32') {
+      fs.copyFileSync(node, compiler + '.exe')
+    } else {
+      fs.writeFileSync(compiler, '#!/bin/sh\n', { mode: 0o755 })
+    }
     process.env.PATH = bin + path.delimiter + searchPath
     assert.match(
       await call('psxdev_list_templates'),
