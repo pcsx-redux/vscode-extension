@@ -533,22 +533,24 @@ async function installGit() {
   }
 }
 
+// The newest release of Python 3 among the repository's tags.
+function newestPython(tags) {
+  const order = (version) => version[0] * 1000 + version[1]
+  let latest = [12, 0]
+  for (const tag of tags) {
+    const match = /^v3\.([0-9]+)\.([0-9]+)$/.exec(tag)
+    if (!match) continue
+    const version = match.slice(1).map(Number)
+    if (order(version) > order(latest)) latest = version
+  }
+  return '3.' + latest.join('.')
+}
+
 async function installPython() {
   switch (process.platform) {
     case 'win32':
       const tags = await githubApi('python/cpython/tags')
-      let latestVersion = [3, 12, 0]
-      for (const release of tags.data) {
-        const match = /v(3)\.([0-9]+)\.([0-9]+)$/.exec(release.name)
-        if (!match) {
-          continue
-        }
-        const version = match.slice(1).map((value) => parseInt(value))
-        if (version > latestVersion) {
-          latestVersion = version
-        }
-      }
-      const versionStr = latestVersion.join('.')
+      const versionStr = newestPython(tags.data.map((tag) => tag.name))
       const url = `https://python.org/ftp/python/${versionStr}/python-${versionStr}-amd64.exe`
       const filename = path.join(
         os.tmpdir(),
@@ -875,6 +877,7 @@ exports.applyToolchainPath = (collection) => {
 }
 
 exports.findPython = findPython
+exports.newestPython = newestPython
 exports.findMipsGdb = findMipsGdb
 
 // The project templates' launch configurations call gdb-multiarch on Linux, and
@@ -936,6 +939,8 @@ exports.install = async (toInstall, force) => {
       // A terminal that exits nonzero rejects with no value at all.
       failure = failure || error || new Error('Installing ' + tool + ' failed.')
     }
+    // Look again the next time, rather than install it once more.
+    tools[tool].installed = undefined
   }
   if (failure) throw failure
   return requiresReboot

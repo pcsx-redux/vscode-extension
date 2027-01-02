@@ -3,6 +3,9 @@
 - Unreleased
   - Tools for the agents in VS Code's chat (VS Code 1.95 or newer): list the templates, create a project, build it and get the errors back with their file and line, start it in PCSX-Redux and read what it prints. Creating, building and starting ask first.
   - The same agents can search psx-spx, the hardware reference, and get the sections with their links.
+  - A download that fails or is cut off says so and leaves nothing behind. Before, the panel listed the half file as installed, or waited for it without an end.
+  - Launch PCSX-Redux and Restore Psy-Q no longer download their files again each time.
+  - Windows: the panel installs the newest Python also when its version ends in two digits.
 - 0.10.0
   - Build Debug, Build Release and Clean work in a project without tasks of these names, such as OpenBIOS: they run `make` in the project's folder, or in one you choose.
   - A BUILD tab on the panel, with these three buttons and a line of your own build variables, such as `BOOT=cart PACK_SHELL=true`. The line goes on make's command line and stays with the project until you change it; the tab shows the commands as they will run.
