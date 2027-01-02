@@ -2,7 +2,9 @@
 
 const vscode = require('vscode')
 const Axios = require('axios').Axios
-const axios = new Axios({})
+const axios = new Axios({
+  validateStatus: (status) => status >= 200 && status < 300
+})
 const { mkdirp, copy } = require('fs-extra')
 const jsonStream = require('JSONStream')
 const path = require('path')
