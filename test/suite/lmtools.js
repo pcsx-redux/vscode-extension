@@ -12,7 +12,9 @@ const path = require('node:path')
 const vscode = require('vscode')
 const which = require('which')
 const templates = require('../../templates.js')
+const zlib = require('node:zlib')
 const hardwareDocs = require('../../hardwaredocs.js')
+const lmTools = require('../../lmtools.js')
 
 const names = [
   'psxdev_list_templates',
@@ -20,7 +22,12 @@ const names = [
   'psxdev_build',
   'psxdev_run_in_redux',
   'psxdev_read_redux_output',
-  'psxdev_search_hardware_docs'
+  'psxdev_search_hardware_docs',
+  'psxdev_screenshot',
+  'psxdev_view_vram',
+  'psxdev_read_registers',
+  'psxdev_read_memory',
+  'psxdev_control_redux'
 ]
 
 const fakeRedux = `#!/bin/sh
@@ -30,12 +37,51 @@ echo "second line"
 sleep 60
 `
 
+// A PCSX-Redux with nothing but a web server.
+const fakeServer = `#!/usr/bin/env node
+const port = Number(process.argv[process.argv.indexOf('-webserver-port') + 1])
+const ram = Buffer.alloc(0x200000)
+ram.write('hello', 0x10020)
+const vram = Buffer.alloc(0x100000)
+vram.writeUInt16LE(0x7c1f, (5 * 1024 + 10) * 2)
+const png = Buffer.alloc(32)
+png.writeUInt32BE(320, 16)
+png.writeUInt32BE(240, 20)
+let running = true
+const named = []
+require('http').createServer((request, response) => {
+  const { pathname, searchParams } = new URL(request.url, 'http://localhost')
+  const name = searchParams.get('name')
+  const answers = {
+    'screen/still': () => png,
+    'gpu/vram/raw': () => vram,
+    'cpu/ram/raw': () => ram,
+    'lua/psxdev-registers': () =>
+      Array.from({ length: 39 }, (_, i) => (i === 36 ? 0x10 : i).toString(16).padStart(8, '0')).join(' '),
+    'execution-flow': () => {
+      if (request.method === 'POST') running = searchParams.get('function') === 'resume'
+      return JSON.stringify({ running })
+    },
+    'state/usage': () => JSON.stringify(named.length ? { named } : {}),
+    'state/save': () => { named.push({ name }); return 'saved' },
+    'state/load': () => 'loaded'
+  }
+  const answer = answers[pathname.replace('/api/v1/', '')]
+  response.writeHead(answer ? 200 : 404)
+  response.end(answer ? answer() : '')
+}).listen(port, '127.0.0.1', () => console.log('serving'))
+`
+
+let pictures
+
 async function call (name, input = {}, token = undefined) {
   const result = await vscode.lm.invokeTool(name, {
     input,
     toolInvocationToken: undefined
   }, token)
-  const text = result.content.map((part) => part.value).join('')
+  // Pictures have no value, and are returned with the text.
+  pictures = result.content.filter((part) => part.value === undefined)
+  const text = result.content.map((part) => part.value ?? '').join('')
   console.log(`--- ${name} ${JSON.stringify(input)}\n${text}`)
   return text
 }
@@ -232,6 +278,109 @@ async function searchDocs (folder) {
   }
 }
 
+// The PNG of an answer. Versions without pictures in an answer get a file.
+function png (text) {
+  if (typeof vscode.LanguageModelDataPart?.image === 'function') {
+    assert.strictEqual(pictures[0].mimeType, 'image/png')
+    return Buffer.from(pictures[0].data)
+  }
+  return fs.readFileSync(/\nThe picture is in (.+)$/.exec(text)[1])
+}
+
+async function look ({ bin, folder, project, program, setRedux }) {
+  await assert.rejects(call('psxdev_screenshot'), /not running any more/)
+  const script = path.join(folder, 'server.js')
+  fs.writeFileSync(script, fakeServer, { mode: 0o755 })
+  fs.writeFileSync(
+    path.join(bin, 'mipsel-none-elf-nm'),
+    `#!/bin/sh
+echo '80010020 00000005 D game::g_text'
+echo '80010022 00000002 T game::update(int, void (*)())'
+echo '80010024 00000001 D decade'
+`,
+    { mode: 0o755 }
+  )
+  fs.writeFileSync(
+    path.join(bin, 'mipsel-none-elf-addr2line'),
+    "#!/bin/sh\nprintf 'main\\nmain.cpp:10\\n??\\n??:0\\nfault\\n??:0\\n'\n",
+    { mode: 0o755 }
+  )
+  const elf = program.replace('.ps-exe', '.elf')
+  fs.writeFileSync(elf, 'one')
+  await setRedux(script)
+  assert.match(
+    await call('psxdev_run_in_redux', { project, waitSeconds: 3 }),
+    /serving/
+  )
+
+  const screen = await call('psxdev_screenshot')
+  assert.match(screen, /320x240/)
+  assert.strictEqual(png(screen).readUInt32BE(16), 320)
+  const vram = await call('psxdev_view_vram', { x: 10, y: 5, width: 2, height: 1 })
+  assert.match(vram, /^VRAM from 10,5, 2x1/)
+  // One row without a filter, of a magenta pixel and a black one.
+  const image = png(vram)
+  const data = image.subarray(image.indexOf('IDAT') + 4, image.indexOf('IEND') - 8)
+  assert.deepStrictEqual([...zlib.inflateSync(data)], [0, 255, 0, 255, 0, 0, 0])
+  await assert.rejects(call('psxdev_view_vram', { x: 1000, width: 100 }), /inside/)
+
+  const registers = await call('psxdev_read_registers')
+  assert.match(
+    registers,
+    /is running.*\npc: 0x00000000 \(main, main\.cpp:10\)\nra: 0x00000020\n/
+  )
+  assert.match(registers, /a read from an address that is not aligned/)
+  assert.match(registers, /, at 0x[0-9a-f]{8} \(fault\)\.$/)
+
+  assert.match(
+    await call('psxdev_read_memory', { address: 'g_text' }),
+    /^game::g_text is at 0x80010020, 5 bytes\.\n.*\n80010020 {2}68 65 6c 6c 6f +hello$/
+  )
+  assert.match(
+    await call('psxdev_read_memory', { address: '0xa0010021', length: 2 }),
+    /\na0010021 {2}65 6c +el$/
+  )
+  const read = (address) => call('psxdev_read_memory', { address })
+  assert.match(await read('update'), /^game::update\(.* is at 0x80010022, 2 bytes/)
+  assert.match(await read('decade'), /^decade is at 0x80010024, 1 bytes/)
+  assert.match(await read('a0010020'), /\na0010020 {2}68 65/)
+  for (const [address, error] of [
+    ['g_nothing', /no variable or function/],
+    ['0x1f801814', /isn't in the main RAM/]
+  ]) {
+    await assert.rejects(call('psxdev_read_memory', { address }), error)
+  }
+
+  const control = (action, name) => call('psxdev_control_redux', { action, name })
+  assert.strictEqual(await control('pause'), 'The program is paused.')
+  assert.strictEqual(await control('resume'), 'The program is running.')
+  await assert.rejects(control('load_state', 'one'), /None was saved/)
+  await assert.rejects(control('save_state', '../one'), /needs a "name"/)
+  assert.match(await control('save_state', 'one'), /Saved/)
+  assert.match(await control('load_state', 'one'), /Loaded/)
+  assert.match(await read('g_text'), /^game::g_text/)
+
+  // Names are only used for the build that is running.
+  fs.writeFileSync(elf, 'two')
+  await assert.rejects(read('g_text'), /is not the program that is running/)
+  assert.match(await read('0x80010020'), /68 65 6c/)
+  assert.match(await call('psxdev_read_registers'), /\nNo functions and lines: .* is not the program/)
+  await control('stop')
+  await call('psxdev_run_in_redux', { project, waitSeconds: 3 })
+  assert.match(await read('g_text'), /^game::g_text/)
+  await control('save_state', 'two')
+  const states = lmTools.statesFile()
+  const builds = JSON.parse(fs.readFileSync(states, 'utf8'))
+  fs.writeFileSync(states, JSON.stringify({ ...builds, two: builds.one }))
+  await control('load_state', 'two')
+  await assert.rejects(read('g_text'), /a state of another build/)
+  fs.rmSync(path.join(bin, 'mipsel-none-elf-nm'))
+  fs.writeFileSync(elf, 'one')
+  await assert.rejects(read('g_text'), /can't be looked up: mipsel-none-elf-nm (?:isn't installed|failed)/)
+  assert.strictEqual(await control('stop'), 'PCSX-Redux is closed.')
+  await assert.rejects(control('pause'), /not running any more/)
+}
+
 exports.run = async (extension) => {
   // Some agents call a tool by its reference name. The descriptions name other
   // tools, so the two have to be the same.
@@ -379,7 +528,7 @@ exports.run = async (extension) => {
       await setRedux(script)
       const started = await call('psxdev_run_in_redux', { project, waitSeconds: 1 })
       assert.match(started, /^PCSX-Redux is running/)
-      assert.ok(started.includes(`-loadexe ${program} -run\n`), 'arguments')
+      assert.ok(started.includes(` -loadexe ${program} -run\n`), 'arguments')
       assert.match(
         await call('psxdev_read_redux_output', { waitSeconds: 3 }),
         /Output:\nsecond line\n$/
@@ -395,6 +544,7 @@ exports.run = async (extension) => {
         await call('psxdev_read_redux_output', { waitSeconds: 10 }),
         /^PCSX-Redux was closed/
       )
+      await look({ bin, folder, project, program, setRedux })
     }
   } finally {
     process.env.PATH = searchPath

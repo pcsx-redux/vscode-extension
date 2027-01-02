@@ -263,6 +263,154 @@
             "query"
           ]
         }
+      },
+      {
+        "name": "psxdev_screenshot",
+        "toolReferenceName": "psxdev_screenshot",
+        "displayName": "Screenshot of the PlayStation",
+        "userDescription": "Takes a picture of what the PlayStation 1 program shows.",
+        "modelDescription": "Returns a picture of what the PlayStation 1 program shows now, in the PCSX-Redux that psxdev_run_in_redux started. Use it to check what a program draws, as its printed output says nothing about that. A picture of one colour can mean that the program hasn't drawn yet, that it draws outside of the displayed area, or that it crashed: wait a moment and take another, or call psxdev_read_registers. 'There is no picture' means that the display is off.",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(device-camera)",
+        "tags": [
+          "playstation",
+          "ps1",
+          "psx"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "psxdev_view_vram",
+        "toolReferenceName": "psxdev_view_vram",
+        "displayName": "Picture of the PlayStation's video memory",
+        "userDescription": "Takes a picture of the PlayStation 1's video memory.",
+        "modelDescription": "Returns a picture of the PlayStation 1's video memory (VRAM), 1024x512 pixels, in the PCSX-Redux that psxdev_run_in_redux started. It holds the framebuffers, the textures and their palettes (CLUTs). Use it when a texture is wrong or missing on screen, to see whether it was uploaded and where. Black means that nothing was put there.",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(file-media)",
+        "tags": [
+          "playstation",
+          "ps1",
+          "psx"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1023,
+              "description": "Left edge of the area. Leave all four out for the whole VRAM."
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 511,
+              "description": "Top edge of the area."
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1024,
+              "description": "Width of the area in 16-bit pixels: a 4-bit texture takes a quarter of its own width, an 8-bit one half."
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 512,
+              "description": "Height of the area."
+            }
+          }
+        }
+      },
+      {
+        "name": "psxdev_read_registers",
+        "toolReferenceName": "psxdev_read_registers",
+        "displayName": "Registers of the PlayStation's CPU",
+        "userDescription": "Reads the CPU's registers, and where the program is.",
+        "modelDescription": "Returns the registers of the PlayStation 1's CPU in the PCSX-Redux that psxdev_run_in_redux started, with the function and source line of pc and ra if the program was built here, and the cause of the last exception. Use it when a program hangs or crashed: the emulator pauses at most crashes. Without a function or line, the address is outside of the program, which is normal inside of the BIOS (0xbfc00000 and up, and below 0x80010000), unless the last line says that functions and lines aren't available.",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(circuit-board)",
+        "tags": [
+          "playstation",
+          "ps1",
+          "psx"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "psxdev_read_memory",
+        "toolReferenceName": "psxdev_read_memory",
+        "displayName": "Read the PlayStation's memory",
+        "userDescription": "Reads a variable or an address in the PlayStation 1's memory.",
+        "modelDescription": "Returns bytes of the PlayStation 1's main RAM (2 MB at 0x80000000) as a hex dump, in the PCSX-Redux that psxdev_run_in_redux started. Takes the name of a global or static variable of the program, or an address. It can't read local variables, the registers of the hardware or the scratchpad. All zeros is a real answer: the variable is zero, or nothing was written there.",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(file-binary)",
+        "tags": [
+          "playstation",
+          "ps1",
+          "psx"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "address": {
+              "type": "string",
+              "description": "The name of a variable or function, such as g_score, or an address, such as 0x80010000."
+            },
+            "length": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096,
+              "description": "How many bytes. Leave it out for the size of the variable, or 64 for an address."
+            }
+          },
+          "required": [
+            "address"
+          ]
+        }
+      },
+      {
+        "name": "psxdev_control_redux",
+        "toolReferenceName": "psxdev_control_redux",
+        "displayName": "Pause, resume, states and stop",
+        "userDescription": "Pauses, resumes or stops PCSX-Redux, and saves or loads a state.",
+        "modelDescription": "Controls the PCSX-Redux that psxdev_run_in_redux started: pause and resume the program, save its whole state under a name and go back to it later, or stop (close the emulator). Pause before several reads that have to fit together. Returns what it did. A state has the program in it: after a new build, loading an old state runs the old program.",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(debug-pause)",
+        "tags": [
+          "playstation",
+          "ps1",
+          "psx"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "pause",
+                "resume",
+                "save_state",
+                "load_state",
+                "stop"
+              ],
+              "description": "What to do."
+            },
+            "name": {
+              "type": "string",
+              "description": "Name of the state, for save_state and load_state. Letters, digits, - and _."
+            }
+          },
+          "required": [
+            "action"
+          ]
+        }
       }
     ],
     "taskDefinitions": [
