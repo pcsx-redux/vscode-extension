@@ -46,10 +46,14 @@ function absolute (file, what) {
 }
 
 // What is asked before a tool runs. The values come from a model, so they are
-// shown as they are, and not as markdown.
-function confirm (title, text, lines, language = 'text') {
+// shown as they are, and not as markdown. The chat is narrow: paths go in the
+// text, which wraps, as a code block would hide their end.
+function confirm (title, text, values, commands) {
   const message = new vscode.MarkdownString(text)
-  message.appendCodeblock(lines.join('\n'), language)
+  for (const value of values) message.appendMarkdown('\n\n').appendText(value)
+  if (commands) {
+    message.appendMarkdown('\n\nThis runs:').appendCodeblock(commands.join('\n'), 'sh')
+  }
   return { title, message }
 }
 
@@ -91,8 +95,8 @@ const createProject = {
     invocationMessage: `Creating the project ${name}`,
     confirmationMessages: confirm(
       'Create a PlayStation 1 project?',
-      `From the template "${templates.list[template]?.name ?? template}", with the libraries it needs downloaded from GitHub, in this new folder:`,
-      [path.join(directory, name)]
+      'With the libraries it needs downloaded from GitHub. The template and the new folder:',
+      [templates.list[template]?.name ?? template, path.join(directory, name)]
     )
   }),
   invoke: async ({ template, name, directory }) => {
@@ -145,9 +149,9 @@ const build = {
       invocationMessage: `Building ${path.basename(folder)} (${configuration})`,
       confirmationMessages: confirm(
         'Build this PlayStation 1 project?',
-        `In ${steps.at(-1).cwd}, this runs:`,
-        steps.map(({ text }) => text),
-        'sh'
+        'In this folder:',
+        [steps.at(-1).cwd],
+        steps.map(({ text }) => text)
       )
     }
   },
@@ -184,6 +188,9 @@ const build = {
     return [
       `The build failed, with exit code ${result.exitCode}.`,
       ran,
+      ...(result.programs.length > 0
+        ? [`${result.programs[0]} is from an earlier build.`]
+        : []),
       ...(missing.length > 0
         ? [`Not installed: ${toolNames(missing)}. ${howToInstall}`]
         : []),

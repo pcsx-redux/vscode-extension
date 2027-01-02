@@ -37,10 +37,14 @@ async function call (name, input = {}) {
 }
 
 exports.run = async (extension) => {
-  assert.deepStrictEqual(
-    extension.packageJSON.contributes.languageModelTools.map(({ name }) => name),
-    names
-  )
+  // Some agents call a tool by its reference name. The descriptions name other
+  // tools, so the two have to be the same.
+  for (const key of ['name', 'toolReferenceName']) {
+    assert.deepStrictEqual(
+      extension.packageJSON.contributes.languageModelTools.map((tool) => tool[key]),
+      names
+    )
+  }
   if (typeof vscode.lm?.registerTool !== 'function') {
     console.log('no language model tools in vscode ' + vscode.version)
     return false

@@ -1,7 +1,8 @@
-import { defineConfig } from "eslint/config";
+import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 
-export default defineConfig([{
+// The tests download VS Code there.
+export default defineConfig([globalIgnores([".vscode-test/**"]), {
     languageOptions: {
         globals: {
             ...Object.fromEntries(Object.entries(globals.browser).map(([key]) => [key, "off"])),
