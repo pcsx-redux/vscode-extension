@@ -230,6 +230,39 @@
             }
           }
         }
+      },
+      {
+        "name": "psxdev_search_hardware_docs",
+        "toolReferenceName": "psxdev_search_hardware_docs",
+        "displayName": "Search the PlayStation 1 hardware reference",
+        "userDescription": "Searches psx-spx, the PlayStation 1 hardware reference.",
+        "modelDescription": "Searches psx-spx, the reference for the PlayStation 1's hardware: the registers and commands of the GPU, SPU (sound), GTE (3D math), MDEC (video), CD-ROM drive, DMA, timers, interrupts, controllers and memory cards, the memory map, the BIOS functions and file formats. Use it before writing or explaining code that touches a register, an address, a command or a file format, even if you think you know it: what is remembered about this console is often wrong in the details. Returns the sections that fit best, the best first, each with its page, its title, its link and its text. Give the link to the user when you rely on a section. It doesn't cover the PSYQo or Psy-Q libraries; for those, read the headers in the project's third_party folder. 'Nothing found' means that none of the words are in the reference. It needs internet access the first time.",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(book)",
+        "tags": [
+          "playstation",
+          "ps1",
+          "psx"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "A few keywords, not a sentence: names of registers, commands or chips, and addresses in any form, such as 'GPU status register 0x1F801814', 'SPU ADSR', 'GP0(2Ch)' or 'CDROM Setloc'."
+            },
+            "maxSections": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 8,
+              "default": 3,
+              "description": "How many sections to return."
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
       }
     ],
     "taskDefinitions": [

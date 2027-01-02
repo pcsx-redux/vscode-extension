@@ -7,6 +7,7 @@ const vscode = require('vscode')
 const fs = require('node:fs')
 const path = require('node:path')
 const builder = require('./builder.js')
+const hardwareDocs = require('./hardwaredocs.js')
 const pcsxRedux = require('./pcsx-redux.js')
 const templates = require('./templates.js')
 const tools = require('./tools.js')
@@ -343,15 +344,50 @@ const readReduxOutput = {
   }
 }
 
+const searchHardwareDocs = {
+  prepareInvocation: ({ query }) => ({
+    invocationMessage: `Searching psx-spx for ${query}`
+  }),
+  invoke: async ({ query, maxSections = 3 }) => {
+    const limit = Math.min(Math.max(Math.trunc(Number(maxSections)) || 3, 1), 8)
+    const { found, unknown } = await hardwareDocs.search(query, limit)
+    const lines = []
+    if (unknown.length > 0) {
+      lines.push(`Nowhere in psx-spx: ${unknown.join(', ')}.`)
+    }
+    if (found.length === 0) {
+      lines.push(
+        'Nothing found. That is about the words of the query, and not about the hardware: try the name or the address of a register, or the name of the chip.'
+      )
+    }
+    // The best one in full, as far as it goes, and less of the others.
+    found.forEach(({ page, title, url, text }, index) => {
+      const length = index === 0 ? 8000 : 3000
+      lines.push(
+        '',
+        `## ${page}: ${title}`,
+        url,
+        '',
+        text.length > length
+          ? `${text.slice(0, length)}\n(Cut here. ${text.length - length} more characters are at the link.)`
+          : text
+      )
+    })
+    return lines.join('\n').trim()
+  }
+}
+
 exports.activate = (context) => {
   // VS Code has this since 1.95. Other editors based on it may not.
   if (typeof vscode.lm?.registerTool !== 'function') return
+  hardwareDocs.setStorage(context.globalStorageUri.fsPath)
   for (const [name, tool] of Object.entries({
     psxdev_list_templates: listTemplates,
     psxdev_create_project: createProject,
     psxdev_build: build,
     psxdev_run_in_redux: runInRedux,
-    psxdev_read_redux_output: readReduxOutput
+    psxdev_read_redux_output: readReduxOutput,
+    psxdev_search_hardware_docs: searchHardwareDocs
   })) {
     context.subscriptions.push(
       vscode.lm.registerTool(name, {
