@@ -4,6 +4,7 @@
 // parameters are in package.json, under languageModelTools.
 
 const vscode = require('vscode')
+const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const builder = require('./builder.js')
@@ -324,12 +325,15 @@ const runInRedux = {
       redux.run.kill()
       await redux.run.done
     }
+    const elf = program && builder.findElf(program, folder)
+    const build = elf && buildOf(elf)
     const run = new CapturedRun([{ command, args, cwd, text: 'PCSX-Redux' }])
     // Another call may start one of its own during the wait.
     const started = {
       run,
       program: program ?? image,
-      elf: program && builder.findElf(program, folder),
+      elf,
+      build,
       port: server.port,
       read: 0
     }
@@ -365,6 +369,40 @@ function runningRedux () {
     )
   }
   return redux
+}
+
+// Which build of a program a file is.
+function buildOf (file) {
+  try {
+    return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+  } catch {
+    return undefined
+  }
+}
+
+// The file with the names and lines of the program that is running. One of another
+// build would give wrong addresses.
+function symbolFile ({ elf, build }) {
+  if (!elf) {
+    throw new Error('there is no .elf file of this program, which would have its names')
+  }
+  if (!build || buildOf(elf) !== build) {
+    throw new Error(
+      `${elf} is not the program that is running: it was built again, or a state of another build was loaded. Start it again with psxdev_run_in_redux`
+    )
+  }
+  return elf
+}
+
+// The build that each state was saved from.
+const statesFile = () => path.join(storage, 'states.json')
+
+function savedBuilds () {
+  try {
+    return new Map(Object.entries(JSON.parse(fs.readFileSync(statesFile(), 'utf8'))))
+  } catch {
+    return new Map()
+  }
 }
 
 // A picture, for models that can look at one. Older versions of VS Code have no
@@ -430,10 +468,18 @@ const readRegisters = {
     invocationMessage: 'Reading the CPU registers'
   }),
   invoke: async () => {
-    const { port, elf } = runningRedux()
+    const started = runningRedux()
+    const { port } = started
     const isRunning = await inspect.running(port)
     const { pc, status, cause, epc, badVaddr, ...rest } = await inspect.registers(port)
-    const [where, caller, fault] = await inspect.places(elf, [pc, rest.ra, epc])
+    let places = []
+    let unnamed
+    try {
+      places = await inspect.places(symbolFile(started), [pc, rest.ra, epc])
+    } catch (error) {
+      unnamed = error.message
+    }
+    const [where, caller, fault] = places
     const at = (address, place) => `0x${address}${place ? ` (${place})` : ''}`
     const code = (parseInt(cause, 16) >> 2) & 31
     const lines = [
@@ -453,6 +499,7 @@ const readRegisters = {
         ? `The last exception was ${exceptions[code]}, at ${at(epc, fault)}.`
         : 'The last exception was an interrupt or a system call, which is normal.'
     )
+    if (unnamed) lines.push(`No functions and lines: ${unnamed}.`)
     return lines.join('\n')
   }
 }
@@ -462,14 +509,30 @@ const readMemory = {
     invocationMessage: `Reading the memory at ${address}`
   }),
   invoke: async ({ address, length }) => {
-    const { port, elf } = runningRedux()
+    const started = runningRedux()
+    const { port } = started
     let start
     let size = length
     const lines = []
-    if (/^(?:0x)?[0-9a-f]{5,8}h?$/i.test(address)) {
+    // A name can't start with a digit, but it can look like an address: "decade".
+    let isAddress = /^(?:0x[0-9a-f]{1,8}|\d[0-9a-f]{4,7}h?)$/i.test(address)
+    let found = []
+    if (!isAddress) {
+      const maybeAddress = /^[0-9a-f]{8}h?$/i.test(address)
+      try {
+        found = await inspect.symbol(symbolFile(started), address)
+      } catch (error) {
+        if (!maybeAddress) {
+          throw new Error(
+            `"${address}" can't be looked up: ${error.message}. An address, such as 0x80010000, can be read.`
+          )
+        }
+      }
+      isAddress = maybeAddress && found.length === 0
+    }
+    if (isAddress) {
       start = parseInt(address.replace(/^0x/i, ''), 16)
     } else {
-      const found = await inspect.symbol(elf, address)
       if (found.length === 0) {
         throw new Error(
           `The program has no variable or function "${address}". Give its name without a type, or an address such as 0x80010000. The compiler may have removed it, or kept it in a register.`
@@ -519,7 +582,8 @@ const controlRedux = {
       : {})
   }),
   invoke: async ({ action, name }) => {
-    const { port, run } = runningRedux()
+    const started = runningRedux()
+    const { port, run } = started
     if (!Object.hasOwn(actions, action)) {
       throw new Error(`"action" is one of ${Object.keys(actions).join(', ')}.`)
     }
@@ -539,6 +603,11 @@ const controlRedux = {
     }
     if (action === 'save_state') {
       await inspect.state(port, 'save', name)
+      const builds = savedBuilds()
+      if (started.build) builds.set(name, started.build)
+      else builds.delete(name)
+      fs.mkdirSync(storage, { recursive: true })
+      fs.writeFileSync(statesFile(), JSON.stringify(Object.fromEntries(builds)))
       return `Saved the state ${name}.`
     }
     const { named } = JSON.parse(await inspect.stateList(port))
@@ -549,6 +618,7 @@ const controlRedux = {
       )
     }
     await inspect.state(port, 'load', name)
+    started.build = savedBuilds().get(name)
     return `Loaded the state ${name}. It has the program as it was then, also if it was built again since.`
   }
 }
@@ -586,6 +656,7 @@ const searchHardwareDocs = {
   }
 }
 
+exports.statesFile = statesFile
 exports.activate = (context) => {
   // VS Code has this since 1.95. Other editors based on it may not.
   if (typeof vscode.lm?.registerTool !== 'function') return

@@ -266,6 +266,7 @@ function findBuilt (project, pattern) {
 // The program with its names and lines, for a program that was built with it.
 // make leaves it beside the other, and xmake in a folder near it.
 function findElf (program, project) {
+  if (/\.elf$/i.test(program)) return program
   const elf = program.replace(programFile, '.elf')
   if (fs.existsSync(elf)) return elf
   return (

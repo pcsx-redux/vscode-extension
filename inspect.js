@@ -152,22 +152,23 @@ async function registers (port) {
   return { pc, ...named, status, cause, epc, badVaddr }
 }
 
-// What the toolchain says about the program, or nothing where that can't be
-// asked: the .elf has the names, and the .ps-exe doesn't.
+// What the toolchain says about the program.
 async function toolchain (tool, args) {
+  const command = 'mipsel-none-elf-' + tool
   try {
-    const { stdout } = await execFile('mipsel-none-elf-' + tool, args, {
-      maxBuffer: 1 << 26
-    })
+    const { stdout } = await execFile(command, args, { maxBuffer: 1 << 26 })
     return stdout
-  } catch {
-    return ''
+  } catch (error) {
+    throw new Error(
+      error.code === 'ENOENT'
+        ? `${command} isn't installed`
+        : `${command} failed: ${(error.stderr || error.message).trim()}`
+    )
   }
 }
 
 // The function and the line of each address.
 async function places (elf, addresses) {
-  if (!elf) return []
   const output = await toolchain('addr2line', ['-f', '-C', '-e', elf, ...addresses])
   const lines = output.split(/\r?\n/)
   return addresses.map((_, i) => {
@@ -181,18 +182,20 @@ async function places (elf, addresses) {
 // The address and size of a variable or function, by its name without namespace.
 async function symbol (elf, name) {
   const found = []
-  if (elf) {
-    for (const line of (await toolchain('nm', ['-S', '-C', elf])).split(/\r?\n/)) {
-      const match = /^([0-9a-f]+) (?:([0-9a-f]+) )?\w (.+)$/.exec(line)
-      if (!match) continue
-      const full = match[3]
-      if (full === name || full.endsWith('::' + name) || full.startsWith(name + '(')) {
-        found.push({
-          name: full,
-          address: parseInt(match[1], 16),
-          size: parseInt(match[2] ?? '0', 16)
-        })
-      }
+  for (const line of (await toolchain('nm', ['-S', '-C', elf])).split(/\r?\n/)) {
+    const match = /^([0-9a-f]+) (?:([0-9a-f]+) )?\w (.+)$/.exec(line)
+    if (!match) continue
+    const full = match[3]
+    // Without the parameters of a function, and those of templates.
+    let bare = full.replace(/ const$/, '')
+    const group = /<[^<>()]*>|\([^<>()]*\)/g
+    while (bare.search(group) >= 0) bare = bare.replace(group, '')
+    if (full === name || bare === name || bare.endsWith('::' + name)) {
+      found.push({
+        name: full,
+        address: parseInt(match[1], 16),
+        size: parseInt(match[2] ?? '0', 16)
+      })
     }
   }
   return found

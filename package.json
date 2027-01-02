@@ -330,7 +330,7 @@
         "toolReferenceName": "psxdev_read_registers",
         "displayName": "Registers of the PlayStation's CPU",
         "userDescription": "Reads the CPU's registers, and where the program is.",
-        "modelDescription": "Returns the registers of the PlayStation 1's CPU in the PCSX-Redux that psxdev_run_in_redux started, with the function and source line of pc and ra if the program was built here, and the cause of the last exception. Use it when a program hangs or crashed: the emulator pauses at most crashes. Without a function or line, the address is outside of the program, which is normal inside of the BIOS (0xbfc00000 and up, and below 0x80010000).",
+        "modelDescription": "Returns the registers of the PlayStation 1's CPU in the PCSX-Redux that psxdev_run_in_redux started, with the function and source line of pc and ra if the program was built here, and the cause of the last exception. Use it when a program hangs or crashed: the emulator pauses at most crashes. Without a function or line, the address is outside of the program, which is normal inside of the BIOS (0xbfc00000 and up, and below 0x80010000), unless the last line says that functions and lines aren't available.",
         "canBeReferencedInPrompt": true,
         "icon": "$(circuit-board)",
         "tags": [
