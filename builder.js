@@ -237,8 +237,8 @@ function parseMessages (output, cwd, { errors, warnings }) {
 const programFile = /\.(?:ps-exe|psexe|elf)$/i
 const discFile = /\.cue$/i
 
-// The programs and disc images that a build left in the project, newest first.
-function findOutputs (project) {
+// The files of these kinds that builds left in the project, newest first.
+function findBuilt (project, pattern) {
   const found = []
   const visit = (folder, depth) => {
     let entries
@@ -254,17 +254,29 @@ function findOutputs (project) {
         const skip =
           /^(?:\.|node_modules$|third_party$|env$|madnight_engine$|ps1-bare-metal$)/
         if (depth < 6 && !skip.test(entry.name)) visit(file, depth + 1)
-      } else if (programFile.test(entry.name) || discFile.test(entry.name)) {
+      } else if (pattern.test(entry.name)) {
         found.push({ file, time: fs.statSync(file).mtimeMs })
       }
     }
   }
   visit(project, 0)
-  found.sort((a, b) => b.time - a.time)
-  const newest = (pattern) =>
-    found.filter(({ file }) => pattern.test(file)).map(({ file }) => file)
+  return found.sort((a, b) => b.time - a.time).map(({ file }) => file)
+}
+
+// The program with its names and lines, for a program that was built with it.
+// make leaves it beside the other, and xmake in a folder near it.
+function findElf (program, project) {
+  const elf = program.replace(programFile, '.elf')
+  if (fs.existsSync(elf)) return elf
+  return (
+    project &&
+    findBuilt(project, /\.elf$/i).find((file) => path.basename(file) === path.basename(elf))
+  )
+}
+
+function findOutputs (project) {
   // The .elf beside an executable is the same program, for the debugger.
-  const programs = newest(programFile)
+  const programs = findBuilt(project, programFile)
   const stem = (file) => file.replace(programFile, '')
   return {
     programs: programs.filter(
@@ -272,7 +284,7 @@ function findOutputs (project) {
         !/\.elf$/i.test(file) ||
         !programs.some((other) => other !== file && stem(other) === stem(file))
     ),
-    discs: newest(discFile)
+    discs: findBuilt(project, discFile)
   }
 }
 
@@ -328,5 +340,6 @@ async function build (project, configuration, steps, token) {
 
 exports.build = build
 exports.buildSteps = buildSteps
+exports.findElf = findElf
 exports.findOutputs = findOutputs
 exports.resolveProject = resolveProject

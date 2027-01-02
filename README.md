@@ -53,9 +53,9 @@ Two limits:
 
 ## In the chat
 
-In VS Code 1.95 or newer, an agent in the chat can use the extension too. It can list the templates, create a project, build it and get the compiler's errors back with their file and line, start the program in PCSX-Redux and read what it prints. It can also search the [hardware reference](https://psx-spx.consoledev.net/dev/), and gets the section with its link. Ask it, or name a tool with `#`: `#psxdev_list_templates`, `#psxdev_create_project`, `#psxdev_build`, `#psxdev_run_in_redux`, `#psxdev_read_redux_output`, `#psxdev_search_hardware_docs`.
+In VS Code 1.95 or newer, an agent in the chat can use the extension too. It can list the templates, create a project, build it and get the compiler's errors back with their file and line, start the program in PCSX-Redux and read what it prints. While the program runs, it can take a screenshot, look at video memory, registers and variables, pause, and save and load states. It can also search the [hardware reference](https://psx-spx.consoledev.net/dev/), and gets the section with its link. Ask it, or type `#psxdev` in the chat to name a tool yourself.
 
-Creating a project, building and starting PCSX-Redux ask you first, and show what will run. The tools don't install anything: what is missing is installed from the TOOLS tab. In editors without this part of VS Code's API, the extension works as before.
+Creating a project, building, starting PCSX-Redux and saving a state ask you first, and show what will run. The PCSX-Redux that the tools start has its web server on, on a port of its own, and like its GDB server that is open to your local network. The tools don't install anything: what is missing is installed from the TOOLS tab. In editors without this part of VS Code's API, the extension works as before.
 
 ## Installing
 

@@ -234,7 +234,8 @@ async function launchCommand (project) {
       '-noupdate',
       ...pcdrvOpts
     ],
-    cwd: project || settingsPath
+    cwd: project || settingsPath,
+    settingsPath
   }
 }
 
